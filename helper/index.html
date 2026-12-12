@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JD 도우미</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="../site.css">
+<style>
+/* JD 도우미: 공고명 알려줘! · JD 고쳐줘! · 한국 공고 · 미국 공고 (화면 4개, 위 메뉴가 고른다). 자료는 titles.json · jobcard.json (helper_data.py 가 만들고, 굽는 때 이 폴더로 복사됨) */
+.pick { background: var(--lemon); }
+.pick h2 { font-size: 24px; }
+/* 직무 칸: 적어서 찾기와 목록에서 고르기를 한 칸에서 */
+.combo { position: relative; flex: 1; min-width: 200px; display: flex; }
+.combo #q { flex: 1; min-width: 0; padding-right: 48px; }
+#qOpen { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--ink); font-size: 18px; cursor: pointer; }
+#qOpen:hover { background: var(--cream); }
+#qList { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 6px); max-height: 340px; overflow: auto; background: var(--paper); border: 2px solid var(--ink); border-radius: 16px; padding: 6px; }
+#qList h4 { margin: 8px 10px 2px; font: 700 12.5px var(--sans); color: var(--muted); }
+#qList button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 10px; font: 500 15px var(--sans); color: var(--ink); cursor: pointer; }
+#qList button:hover, #qList button:focus-visible { background: var(--lemon); outline: 0; }
+#qList button[aria-selected=true] { background: var(--ink); color: #fff; } .sech { margin: 26px 0 4px; font-size: 24px; } #pickMid { margin: 12px 0; }
+.fig.head { background: var(--ink); color: #fff; }
+.fig.head h2 { font-size: 28px; color: #fff; }
+.fig.head .muted { color: #C9CCD4; }
+#titles .two > .fig:first-child, #all > .two:not(#aWords) > .fig:first-child { border-top: 12px solid var(--kr); }
+#titles .two > .fig:last-child, #all > .two:not(#aWords) > .fig:last-child { border-top: 12px solid var(--us); }
+.rec { background: var(--sky); }
+#rBody { height: 200px; }
+#rGo[disabled] { opacity: .5; cursor: default; translate: none; }
+#rOut { margin-top: 16px; }
+#rOut .points li { background: var(--paper); }
+.recsub { margin: 0 0 12px; font-size: 15.5px; }
+.rechead { margin: 16px 0 8px; font-weight: 800; font-size: 15.5px; }
+.recjob { display: flex; flex-wrap: wrap; border: 2px solid var(--ink); border-radius: var(--r); background: var(--paper); overflow: hidden; }
+.recjob div { flex: 1 1 150px; padding: 10px 14px; border-right: 2px solid var(--ink); margin-right: -2px; border-bottom: 2px solid var(--ink); margin-bottom: -2px; }
+.recjob span { display: block; font-size: 13px; color: var(--muted); } .recjob b { font-size: 17px; overflow-wrap: anywhere; }
+.rec .see.on { background: var(--ink); color: #fff; }
+.tag.kr, .tag.us, .tag.new { margin-left: 0; color: #fff; } .tag.kr { background: var(--kr); } .tag.us { background: var(--us); } .tag.new { background: var(--paper); color: var(--ink); border: 2px dashed var(--ink); }
+.tabs button[data-tab=ai][aria-selected=true] { background: var(--burnt); }
+.out { background: var(--peach); color: var(--burnt-d); border-radius: 14px; padding: 10px 14px; font-size: 14px; font-weight: 700; }
+
+#gOut:not([hidden]) { display: grid; gap: 20px; }
+/* 주소의 #ai · #kr 때문에 브라우저가 그 상자로 화면을 내리지 않게 (제목과 직무 고르는 칸이 가려짐) */
+#titles, #ai, #kr, #us { scroll-margin-top: 100000px; }
+/* JD 고쳐줘!: 종이 두 장을 나란히 (왼쪽 내 공고 · 오른쪽 잘 쓴 공고). 머리 · 둘째 줄 · 본문 · 아랫줄이 두 장에서 같은 높이에 오게 줄을 같이 쓴다 */
+.desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.pad { display: grid; grid-template-rows: subgrid; grid-row: span 4; gap: 0; min-width: 0; background: var(--paper); border: 2px solid var(--ink); border-radius: var(--r); overflow: hidden; }
+.padhead { display: flex; gap: 10px; align-items: center; padding: 12px 18px; border-bottom: 2px solid var(--ink); background: var(--peach); min-height: 58px; }
+.pad.ex .padhead { background: var(--sky); }
+.padhead i { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: #fff; font: 400 17px var(--round); }
+.padhead b { flex: none; font: 400 21px var(--round); white-space: nowrap; }
+.padhead .cnt { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.padhead .cnt.over { color: var(--burnt-d); }
+.padsub { display: flex; gap: 10px; align-items: center; padding: 0 18px; min-height: 56px; border-bottom: 2px dashed var(--line); font-size: 13.5px; color: var(--muted); }
+.padsub span { flex: 1; min-width: 0; }
+.padhead select { margin-left: auto; min-width: 0; max-width: 50%; font-size: 14px; padding: 6px 10px; border-radius: 10px; }
+.padsub .extabs { flex-wrap: nowrap; overflow-x: auto; }
+.padsub .extabs button { white-space: nowrap; flex: none; }
+#gTitle { flex: 1; min-width: 0; border: 0; border-radius: 0; padding: 8px 0; background: none; font: 400 20px var(--round); }
+#gTitle:focus-visible, #gBody:focus-visible { outline: 0; }
+.pad.mine:focus-within { border-color: var(--burnt); }
+#gBody { border: 0; border-radius: 0; background: none; resize: none; padding: 16px 18px; }
+#gBody, .exbody { height: 460px; min-height: 0; margin: 0; display: block; }
+.exbody { overflow: auto; padding: 16px 18px; font-size: 14.5px; line-height: 1.6; }
+.padfoot { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 12px 18px; border-top: 2px solid var(--ink); background: var(--cream); min-height: 70px; }
+.exbody h3 { margin: 6px 0 10px; font: 400 19px/1.35 var(--round); }
+.exbody h4 { margin: 14px 0 4px; font-size: 15px; font-weight: 800; }
+.exbody p { margin: 0 0 4px; color: var(--ink2); overflow-wrap: anywhere; }
+.exbody p.li { padding-left: 14px; text-indent: -10px; } .exbody p.li::before { content: "· "; font-weight: 800; }
+.exbody .sec { border-top: 2px solid var(--line, #ddd); padding: 6px 0; } .exbody .sec:first-of-type { border-top: 0; }
+.exbody .sec > summary { cursor: pointer; font-size: 15px; padding: 2px 0; } .exbody .sec > summary span { font-size: 12.5px; color: var(--muted); font-weight: 400; margin-left: 4px; }
+.exbody .sec[open] > summary { margin-bottom: 6px; }
+.exbody h5 { margin: 10px 0 3px; font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.exbody mark { background: var(--lemon); color: var(--ink); padding: 1px 2px; border-radius: 4px; outline: 2px solid var(--burnt); }
+.exmeta { font-size: 13px; color: var(--muted); } .exmeta .tag { margin-left: 0; }
+.extabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.exmeta .see { margin-left: 6px; } .exmeta .see[disabled] { opacity: .5; cursor: default; } .trmsg { display: block; margin-top: 4px; }
+.extabs button, .see { font: 700 13.5px var(--sans); border: 2px solid var(--ink); border-radius: 99px; padding: 4px 12px; background: var(--paper); color: var(--ink); cursor: pointer; }
+.extabs button[aria-pressed=true] { background: var(--ink); color: #fff; } .extabs small { font-weight: 500; opacity: .75; margin-left: 2px; }
+.points { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; counter-reset: pt; }
+.points li { counter-increment: pt; border: 2px solid var(--ink); border-radius: 18px; padding: 14px 18px 14px 58px; position: relative; display: grid; gap: 6px; justify-items: start; }
+.points li::before { content: counter(pt); position: absolute; left: 16px; top: 14px; width: 30px; height: 30px; border-radius: 50%; background: var(--burnt); color: #fff; font: 400 17px/30px var(--round); text-align: center; }
+.points li b { font: 400 19px/1.35 var(--round); } .points li span { color: var(--ink2); font-size: 15.5px; }
+.see { background: var(--sky); text-align: left; border-radius: 12px; font-weight: 600; }
+.good { margin: 4px 0 0; background: var(--mint); border-radius: 14px; padding: 10px 14px; font-size: 15px; } .good b { margin-right: 6px; }
+@media (max-width: 760px) { .desk { grid-template-columns: minmax(0, 1fr); } .pad { grid-row: auto; grid-template-rows: auto auto auto auto; } #gBody { height: 260px; } .exbody { height: 360px; } .padhead { flex-wrap: wrap; } }
+#gGo[disabled] { opacity: .5; cursor: default; translate: none; }
+/* 진단 결과: 점수 · 채울 3가지 · 기준 10개 + 추천 */
+.scorebox { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 26px; align-items: center; }
+.scorenum { font: 400 76px/1 var(--round); color: var(--burnt-d); white-space: nowrap; } .scorenum small { font-size: 22px; color: var(--muted); margin-left: 4px; }
+.scorebox .pic { margin: 0; font-size: 17px; line-height: 1.6; }
+.scale { position: relative; height: 22px; border: 2px solid var(--ink); border-radius: 99px; background: var(--paper); margin: 26px 0 22px; }
+.scale .band { position: absolute; top: 0; bottom: 0; background: var(--sky); }
+.scale .mid { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--ink); }
+.scale .me { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--burnt); border: 2px solid var(--ink); }
+.scale span { position: absolute; font-size: 12.5px; font-weight: 700; white-space: nowrap; translate: -50% 0; }
+.scale .lme { top: -24px; color: var(--burnt-d); } .scale .lmid { top: 26px; color: var(--muted); }
+.points li .kline { font-size: 13px; color: var(--muted); } .points li .kline .tag { margin-left: 0; margin-right: 6px; }
+.points dl { margin: 2px 0 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; font-size: 15.5px; width: 100%; }
+.points dt { font-weight: 800; white-space: nowrap; } .points dd { margin: 0; color: var(--ink2); }
+.points dd ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.draft { width: 100%; box-sizing: border-box; background: var(--lemon); border-radius: 14px; padding: 12px 14px; display: grid; gap: 6px; }
+.draft h4, .others h4 { margin: 0; font-size: 13.5px; font-weight: 800; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.draft p { margin: 0; font-size: 15.5px; line-height: 1.7; color: var(--ink); white-space: pre-wrap; }
+.draft i { font-style: normal; font-weight: 700; color: var(--burnt-d); background: var(--paper); border: 2px dashed var(--burnt); border-radius: 8px; padding: 0 6px; }
+.others { width: 100%; box-sizing: border-box; background: var(--sunken); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px; }
+.others p { margin: 0; font-size: 14.5px; color: var(--ink2); } .others .see { margin-left: 6px; font-size: 12.5px; padding: 2px 10px; }
+.copy { font: 700 12.5px var(--sans); border: 2px solid var(--ink); border-radius: 99px; padding: 2px 10px; background: var(--paper); cursor: pointer; }
+.grades { display: grid; }
+.grow { display: grid; grid-template-columns: 210px 132px minmax(0, 1fr); gap: 4px 16px; padding: 12px 0; border-top: 2px solid var(--sunken); align-items: start; }
+.gmore > summary { cursor: pointer; font-size: 17px; padding: 4px 0; } .gmore > summary span { font-size: 13.5px; color: var(--muted); font-weight: 500; margin-left: 6px; } .gmore[open] > summary { margin-bottom: 10px; }
+.onehead { margin: 12px 0 6px; font-size: 13.5px; color: var(--muted); } .onelist { display: flex; flex-wrap: wrap; gap: 6px; } .onelist span { font-size: 14px; padding: 4px 10px; border-radius: 99px; background: var(--sunken); }
+.grow:first-child { border-top: 0; }
+.grow.gopt { background: var(--cream); border-radius: 12px; padding: 12px; margin-top: 8px; } .grow .gtag { display: inline-block; font-size: 12.5px; font-weight: 800; padding: 3px 9px; border-radius: 99px; border: 2px solid var(--ink); background: var(--lemon); }
+.grow .gname b { display: block; font-size: 16px; } .grow .gname span { font-size: 13px; color: var(--muted); }
+.meter { display: flex; gap: 4px; align-items: center; margin-top: 4px; } .meter i { width: 22px; height: 12px; border: 2px solid var(--ink); border-radius: 4px; background: var(--paper); } .meter i.on { background: var(--burnt); }
+.grow .glv { font-size: 13.5px; font-weight: 800; } .grow .glv.l0 { color: var(--muted); }
+.grow .gwhy { font-size: 15px; color: var(--ink2); } .grow .gwhy q { display: block; quotes: none; color: var(--ink); background: var(--sunken); border-radius: 10px; padding: 6px 10px; margin-bottom: 4px; font-size: 14px; }
+.grow .gpeer { display: block; font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.goodbox { display: grid; gap: 8px; } .goodbox p { margin: 0; background: var(--mint); border-radius: 14px; padding: 10px 14px; font-size: 15px; } .goodbox q { quotes: none; font-weight: 700; }
+@media (max-width: 760px) { .scorebox { grid-template-columns: minmax(0, 1fr); } .grow { grid-template-columns: minmax(0, 1fr); } .points dl { grid-template-columns: minmax(0, 1fr); gap: 2px; } .points dt { margin-top: 6px; } }
+</style>
+</head>
+<body>
+<script src="../site.js" data-page="helper"></script>
+<main>
+  <header class="top">
+    <div>
+      <h1 id="hTitle"></h1>
+      <p class="lead" id="hLead"></p>
+      <p class="muted"><span id="cover"></span> <a href="../about/">세는 법 · 출처 · 문의</a></p>
+    </div>
+    <span class="peng bob" data-peng="check"></span>
+  </header>
+  <div id="pickTop">
+    <section class="fig pick" id="pick">
+      <h2>어떤 직무를 뽑나요?</h2>
+      <form class="row" id="qForm">
+        <div class="combo">
+          <input type="text" id="q" placeholder="직무를 적거나 눌러서 고르세요 (예: 채용 담당자, 백엔드 개발)" aria-label="뽑는 직무 적거나 고르기" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="qList">
+          <button type="button" id="qOpen" aria-label="직무 목록 펼치기">▾</button>
+          <div id="qList" hidden></div>
+        </div>
+        <button class="go">찾기</button>
+      </form>
+      <div class="chips" id="qGuess"></div>
+      <select id="qSub" aria-label="직무 목록" hidden></select>
+    </section>
+  </div>
+
+  <!-- ① 공고명 찾기 -->
+  <section id="titles" class="pane" hidden>
+    <div class="fig rec">
+      <h2>JD 를 넣으면 공고명을 추천해 드려요</h2>
+      <p class="muted">공고 본문을 읽고 어떤 직무인지 찾은 뒤, 그 직무에서 회사들이 실제로 쓰는 이름 가운데 이 공고에 맞는 것을 골라 드립니다. 회사 수는 저희가 모은 자료에서 센 숫자예요.</p>
+      <textarea id="rBody" placeholder="공고 본문을 여기에 붙여 넣으세요 (100자 이상 · 12,000자까지 읽습니다)" maxlength="20000"></textarea>
+      <div class="row"><button class="go" id="rGo">공고명 추천받기</button><span class="muted" id="rInfo"></span></div>
+      <p class="muted" style="font-size:13px;margin:10px 0 0">넣은 글은 분석을 위해 외부 AI 서비스로 전송되며, 저장하지 않습니다. 개인정보 · 비공개 내용은 빼고 넣어 주세요. <a href="../about/#terms">이용 안내</a></p>
+      <div id="rOut" hidden></div>
+    </div>
+    <h2 class="sech">직무를 골라서 이름 보기</h2>
+    <p class="muted" style="margin:0">회사들이 실제로 많이 쓰는 공고명입니다. 위에서 추천을 받으면 AI 가 읽은 직무로 바뀌어요.</p>
+    <div id="pickMid"></div>
+    <div class="two">
+      <div class="fig"><h2>한국에서 많이 쓰는 이름</h2><p class="muted" id="tKrMeta"></p><div id="tKr"></div></div>
+      <div class="fig"><h2>미국에서 많이 쓰는 이름</h2><p class="muted" id="tUsMeta"></p><div id="tUs"></div></div>
+    </div>
+    <p class="muted">세는 법: 공고명에서 회사 이름·[괄호]·근무지·레벨(시니어, II…) 같은 꾸밈을 떼고, 띄어쓰기·한글/영어 표기만 다른 이름은 하나로 묶은 뒤, 그 이름을 쓰는 <b>회사 수</b>를 셉니다. 막대는 회사 2곳 이상이 쓰는 이름입니다. 그런 이름이 5개가 안 되는 직무는 한 회사만 쓰는 이름도 참고로 보여 줍니다(회사 이름 · 숫자가 든 이름은 뺌). 작은 글씨는 같이 묶인 다른 표기입니다.</p>
+  </section>
+
+  <!-- ②-2 AI 비교: 같은 직무의 잘 쓴 공고(이름 가림)를 옆에 띄우고, 중간 서버(workers/jd-compare)의 AI 가 가장 중요한 3가지만 짚는다 -->
+  <section id="ai" class="pane" hidden>
+    <div class="desk">
+      <div class="pad mine">
+        <div class="padhead"><i>1</i><b>내 공고</b><span class="cnt" id="gCnt">0 / 12,000자</span></div>
+        <div class="padsub"><input type="text" id="gTitle" placeholder="공고명 (예: 백엔드 개발자)" aria-label="공고명" maxlength="120" autocomplete="off"></div>
+        <textarea id="gBody" aria-label="내 공고 본문" placeholder="공고 본문을 여기에 붙여 넣으세요.&#10;&#10;하는 일 · 자격요건 · 우대사항 · 일하는 방식까지 통째로 넣을수록 정확하게 읽어요. (100자 이상)" maxlength="20000"></textarea>
+        <div class="padfoot"><button class="go" id="gGo">내 공고 진단하기</button><span class="muted" id="gInfo"></span></div>
+      </div>
+      <div class="pad ex">
+        <div class="padhead"><i>2</i><b>이런 공고도 있어요!</b><select id="gSub" aria-label="견줄 직무" style="display:none"></select><select id="gInd" aria-label="업종"></select></div>
+        <div class="padsub"><span class="extabs" id="gExTabs"></span></div>
+        <div class="exbody" id="gEx" tabindex="0"><p class="empty">직무를 고르면 예시가 뜹니다.</p></div>
+        <div class="padfoot"><span class="muted">같은 직무에서 점수가 높은 공고예요. 회사 이름 · 주소 · 연락처는 ○○ 로 가렸어요.</span></div>
+      </div>
+    </div>
+    <p class="muted" style="font-size:13px">지원자의 눈으로 10가지를 읽어 점수를 내고, 채우면 좋을 3가지를 짚어 드려요. 넣은 글은 분석을 위해 외부 AI 서비스로 전송되며, 저장하지 않습니다. 개인정보 · 비공개 내용은 빼고 넣어 주세요. <a href="../about/#terms">이용 안내</a></p>
+    <div id="gOut" hidden>
+      <div class="fig" id="gScore"></div>
+      <div class="fig">
+        <h2>이런 걸 추가하면 어때요?</h2>
+        <p class="muted">점수를 가장 많이 올릴 수 있는 3가지예요. 초안의 <b>점선 칸</b>은 저희가 알 수 없는 사실이라 비워 뒀어요. 현업 팀에 물어 채워 주세요.</p>
+        <ol class="points" id="gPoints"></ol>
+      </div>
+      <div class="fig">
+        <div class="goodbox" id="gGood"></div>
+        <details class="gmore">
+          <summary><b>상세 보기</b> <span>10가지 기준으로 읽은 결과</span></summary>
+          <p class="muted" id="gHow"></p>
+          <div class="grades" id="gGrades"></div>
+        </details>
+      </div>
+      <p class="muted">AI 가 읽고 쓴 글이라 틀릴 수 있습니다. 글이 길다고 점수가 오르지 않아요. 그 자리에만 해당하는 사실이 적혀 있는지를 봅니다.</p>
+    </div>
+  </section>
+
+  <!-- ③ 한국 공고 -->
+  <section id="kr" class="pane" hidden>
+    <div class="fig head"><h2 id="kName"></h2><p class="muted" id="kMeta"></p></div>
+    <section class="tiles" id="kTiles"></section>
+    <div class="fig"><h2>한국 회사가 많이 쓰는 공고명</h2><p class="muted" id="kNmMeta"></p><div id="kNm"></div></div>
+    <div class="two" id="kBody"></div>
+    <p class="muted">진행 중 공고 기준이고, 공고 5개·회사 3곳이 되어야 자세한 칸을 만듭니다 (모자라면 공고 수만 적습니다). 낱말 비율은 자격요건·우대사항 칸이 본문에 따로 있는 공고만 셌고, 한 회사가 모든 공고에 똑같이 쓰는 문구와 회사 3곳 미만에서만 나온 낱말은 뺐습니다. 경력 레벨은 최소 경력 년수로 나눕니다 (0~1년 신입 · 2~3년 주니어 · 4~7년 미들급 · 8~11년 시니어 · 12년 이상 리더급).</p>
+  </section>
+
+  <!-- ④ 미국 공고 -->
+  <section id="us" class="pane" hidden>
+    <div class="fig head"><h2 id="uName"></h2><p class="muted" id="uMeta"></p></div>
+    <section class="tiles" id="uTiles"></section>
+    <div class="fig"><h2>미국 회사가 많이 쓰는 공고명</h2><p class="muted" id="uNmMeta"></p><div id="uNm"></div></div>
+    <div class="two" id="uBody"></div>
+    <p class="muted">직무 구분은 한국과 같은 한 벌을 씁니다. 진행 중 공고 기준이고, 공고 5개·회사 3곳이 되어야 자세한 칸을 만듭니다. 연봉은 공고에 적힌 범위의 가운데를 1년 치로 맞춘 값입니다.</p>
+  </section>
+</main>
+<script>
+const $ = s => document.querySelector(s), f = n => Number(n).toLocaleString();
+const esc = s => String(s).replace(/[&<>"]/g, x => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[x]));
+const get = u => fetch(u, {cache: "no-cache"}).then(r => r.json());
+let T, J, CUR = "";
+
+/* ── 화면 4개 (위 메뉴가 고른다) ── */
+const HEAD = {
+  titles: ["공고명 <mark>알려줘!</mark>", "JD 를 넣으면 맞는 공고명을 추천해 드려요. 아래에서는 직무마다 회사들이 실제로 많이 쓰는 이름을 볼 수 있어요."],
+  ai: ["JD <mark>고쳐줘!</mark>", "쓴 공고를 넣으면 지원자의 눈으로 10가지를 읽어 점수를 내고, 고치면 좋을 3가지를 짚어 드려요."],
+  kr: ["한국은 <mark>이렇게 뽑아요</mark>", "한국 회사의 자체 채용 사이트 공고를 매일 모아 직무별로 센 숫자예요."],
+  us: ["미국은 <mark>이렇게 뽑아요</mark>", "미국 회사의 자체 채용 사이트 공고를 매일 모아 직무별로 센 숫자예요. 연봉도 같이 봅니다."],
+};
+const OLD = {check: "ai", all: "kr", card: "kr"};   // 예전 주소
+function tab(name) {
+  name = OLD[name] || name;
+  if (!HEAD[name]) name = "titles";
+  document.querySelectorAll(".pane").forEach(p => p.hidden = p.id !== name);
+  $("#hTitle").innerHTML = HEAD[name][0]; $("#hLead").textContent = HEAD[name][1];
+  (name === "titles" ? $("#pickMid") : $("#pickTop")).appendChild($("#pick"));   // 공고명 화면은 JD 넣는 칸이 먼저
+  document.documentElement.dataset.tab = name;
+  if (location.hash.slice(1).split("/")[0] !== name) history.replaceState(null, "", "#" + name);
+  dispatchEvent(new Event("jd-tab"));
+  scrollTo({top: 0, behavior: "instant"});   // 주소의 #kr 때문에 화면이 아래로 내려가 있지 않게
+}
+window.addEventListener("hashchange", () => tab(location.hash.slice(1)));
+// 자료를 다 읽고 나면 브라우저가 주소의 #ai · #kr 자리로 화면을 다시 내린다 → 제목과 직무 고르는 칸이 가려지지 않게 맨 위로
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+window.addEventListener("load", () => setTimeout(() => scrollTo({top: 0, behavior: "instant"}), 0));
+
+/* ── ① 공고명 찾기 ── */
+const norm = s => s.toLowerCase().replace(/&/g, "and").replace(/[\s\-\/·.,'’()]/g, "");
+const STOP = new Set(["manager", "engineer", "senior", "associate", "specialist", "lead", "담당자", "담당", "매니저", "전문가", "개발자", "엔지니어", "기획자", "디자이너", "사람", "뽑는", "하는", "관리", "운영", "and", "the", "of"]);
+function options(sel, items, label) {
+  const fams = [...new Set(items.map(x => x.fam))];
+  sel.innerHTML = fams.map(g => `<optgroup label="${esc(g)}">` + items.map((x, i) => x.fam === g ? `<option value="${i}">${esc(label(x))}</option>` : "").join("") + "</optgroup>").join("");
+}
+function names(box, meta, o, cls, where) {
+  meta.textContent = `${where} 공고 ${f(o.posts)}개 · 회사 ${f(o.companies)}곳`;
+  const one = (o.one || []).length ? `<p class="onehead">${o.top.length ? "한 회사만 쓰는 이름도 있어요 (참고)" : "여러 회사가 같이 쓰는 이름은 아직 없어요. 회사마다 이렇게 부릅니다 (참고)"}</p><div class="onelist">${o.one.map(n => `<span>${esc(n)}</span>`).join("")}</div>` : "";
+  if (!o.top.length) { box.innerHTML = one || `<p class="empty">보여 드릴 이름이 아직 없어요. 공고가 적은 직무입니다.</p>`; return; }
+  const max = o.top[0][1];
+  box.innerHTML = o.top.map(([n, co, also]) => `<div class="bar-row"><span class="nm">${esc(n)}${also.length ? `<small>${esc(also.join(" · "))}</small>` : ""}</span>
+    <div class="bar ${cls}"><i style="width:${Math.max(3, co * 100 / max)}%"></i></div><em>${f(co)}곳</em></div>`).join("") + one;
+}
+function showTitles(i) {
+  const s = T.subs[i];
+  names($("#tKr"), $("#tKrMeta"), s.KR, "", "한국");
+  names($("#tUs"), $("#tUsMeta"), s.US, "us", "미국");
+}
+// 공고명 낱말만으로는 못 잇는 흔한 말 (줄임말 · 한국어로 부르는 이름). 왼쪽 말이 들어 있으면 오른쪽 직무를 앞에 세운다
+const ALIAS = {
+  "pm": ["Product Management", "Program / Project Management"], "po": ["Product Management"], "cs": ["Customer Service", "Customer Success"],
+  "cx": ["Customer Service", "Customer Success"], "ir": ["Treasury / IR"], "pr": ["PR / Communications"], "ai": ["AI / ML"], "ml": ["AI / ML"],
+  "ios": ["Mobile"], "aos": ["Mobile"], "안드로이드": ["Mobile"], "앱 개발": ["Mobile"], "서버 개발": ["Backend"], "웹 개발": ["Frontend", "Backend"],
+  "간호사": ["Clinical / Medical"], "의사": ["Clinical / Medical"], "약사": ["Pharmacy"], "연구원": ["R&D", "Research Scientist"],
+  "반도체": ["Hardware / Semiconductor"], "회로": ["Electrical / Electronics", "Hardware / Semiconductor"], "교육 담당": ["Learning & Development"],
+  "사내 교육": ["Learning & Development"], "보상": ["Compensation & Benefits"], "급여": ["Payroll", "Compensation & Benefits"], "매장": ["Retail Sales"],
+  "퍼포먼스": ["Performance / Growth Marketing"], "마케터": ["Marketing Management", "Performance / Growth Marketing", "Content / Social Marketing"],
+  "기획자": ["Service Planning", "Product Management"], "인사": ["HR Generalist / Manager", "HR Operations", "HRBP"], "채용": ["Recruiting / Talent Acquisition"],
+};
+const toks = s => s.toLowerCase().split(/[^a-z0-9가-힣+#]+/).filter(Boolean);
+const tiny = s => /^[a-z0-9]{1,3}$/.test(s);   // PM · CS 같은 짧은 영어는 글자 겹침이 아니라 낱말이 같을 때만 맞는 걸로 친다
+function guess(q) {
+  const nq = norm(q), qt = toks(q), words = qt.filter(w => w.length >= 2 && !STOP.has(w));
+  if (nq.length < 2) return [];
+  const out = [], plus = {};
+  for (const [key, subs] of Object.entries(ALIAS)) {
+    const nk = norm(key);
+    if (tiny(nk) ? qt.includes(nk) : nq.includes(nk)) subs.forEach((name, j) => plus[name] = (plus[name] || 0) + 300 - 30 * j);
+  }
+  T.subs.forEach((s, i) => {
+    let sc = plus[s.sub] || 0;
+    for (const k of s.kw) {
+      const nk = norm(k);
+      if (tiny(nq)) { if (toks(k).includes(nq)) sc += 6; }
+      else if (nk.length >= 2 && nq.includes(nk)) sc += 3 * nk.length;            // 이름이 통째로 들어 있음
+      else if (nk.length >= 2 && nq.length >= 2 && nk.includes(nq)) sc += 2 * nq.length;   // 적은 말이 이름의 한 부분
+      else for (const w of words) if (nk.includes(norm(w))) sc += norm(w).length * 0.5;   // 낱말 하나가 겹침
+    }
+    if (sc > 0) out.push([sc * (1 + Math.log10(1 + s.KR.posts) / 10), i]);
+  });
+  return out.sort((a, b) => b[0] - a[0]).slice(0, 5).map(x => x[1]);
+}
+/* 맨 위 칸에 적은 말 → 가까운 직무. 찾으면 화면 전체를 그 직무에 맞춘다 */
+function onQuery() {
+  const q = $("#q").value.trim(), g = guess(q);
+  $("#qGuess").innerHTML = q.length < 2 ? "" : g.length
+    ? `<span class="muted" style="align-self:center">가까운 직무:</span>` + g.map(i => `<button type="button" class="chip" data-i="${i}">${esc(T.subs[i].sub)}</button>`).join("")
+    : `<span class="muted">'${esc(q)}' 와 맞는 직무를 못 찾았어요. 다른 말로 적거나 칸 오른쪽 ▾ 를 눌러 목록에서 골라 보세요.</span>`;
+  $("#qGuess").querySelectorAll("button").forEach(b => b.onclick = () => pick(T.subs[+b.dataset.i].sub));
+  if (g.length) pick(T.subs[g[0]].sub);
+  return g.length > 0;
+}
+/* 직무 하나를 정하면 네 화면이 같이 바뀐다 */
+function pick(sub) {
+  CUR = sub;
+  const ti = T.subs.findIndex(x => x.sub === sub), ji = J.cards.findIndex(x => x.sub === sub);
+  $("#qSub").value = ti;
+  $("#gSub").value = ti;
+  exLoad();
+  $("#qGuess").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.i === ti));
+  if (ti >= 0) showTitles(ti);
+  showCountry(ti, ji);
+}
+
+/* ── ①-2 공고명 추천: 공고 본문 → (중간 서버의 AI) 직무 고르기 → 그 직무에서 회사들이 쓰는 이름 가운데 고르기. 회사 수는 서버가 자료에서 붙인다 ── */
+let R_BUSY = false;
+async function runRec(more, skip) {
+  const info = $("#rInfo"), body = ($("#rBody").value.trim() || $("#gBody").value.trim());
+  if (R_BUSY) return;
+  if (!AI_URL) { info.textContent = "공고명 추천은 아직 준비 중이에요."; return; }
+  if (body.length < 100) { info.textContent = "글이 너무 짧아요 (100자 이상 넣어 주세요)."; return; }
+  if (!$("#rBody").value.trim()) $("#rBody").value = body;
+  R_BUSY = true; $("#rGo").disabled = true; info.textContent = "공고를 읽고 이름을 고르는 중이에요…";
+  let d = null, msg = "";
+  try {
+    const r = await fetch(AI_URL + "/title", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({body, ...(more ? {more} : {}), ...(skip ? {skip: true} : {})})});
+    d = await r.json().catch(() => null);
+    if (!r.ok || !d || !d.ok) { msg = (d && d.message) || "지금은 추천하지 못했어요. 조금 뒤 다시 눌러 주세요."; d = null; }
+  } catch (e) { msg = "서버에 닿지 못했어요. 조금 뒤 다시 눌러 주세요."; }
+  R_BUSY = false; $("#rGo").disabled = false; info.textContent = msg;
+  if (!d) return;
+  if (d.ask && d.ask.length) return askMore(d, more || {});
+  const where = {KR: "한국", US: "미국"};
+  const rank = p => p.rank ? ` · 이 직무 ${where[p.cc]} 공고명 가운데 ${p.rank}번째로 많이 씀` : "";
+  const badge = p => p.base
+    ? (p.base === p.title ? `<span class="tag ${p.cc === "US" ? "us" : "kr"}">${where[p.cc]} 회사 ${f(p.co)}곳이 쓰는 이름${rank(p)}</span>`
+      : `<span class="tag ${p.cc === "US" ? "us" : "kr"}">${where[p.cc]} 회사 ${f(p.co)}곳이 쓰는 「${esc(p.base)}」 를 다듬은 이름${rank(p)}</span>`)
+    : `<span class="tag new">저희 자료에 없는 이름 · AI 가 지음</span>`;
+  // 이 이름이 쓰인 공고의 직급 (자료가 충분한 이름에만 온다)
+  const lvLine = p => {
+    if (!p.lv || !p.lv[1]) return "";
+    const e = Object.entries(p.lv[1]).sort((a, b) => b[1] - a[1]), rest = p.lv[0] - e.reduce((n, x) => n + x[1], 0);
+    return `<span class="muted">이 이름을 쓴 ${where[p.cc]} 공고 ${f(p.lv[0])}건: ${e.map(([k, n]) => `${esc(k)} ${f(n)}건`).join(" · ")}${rest > 0 ? ` · 직급 표시 없음 ${f(rest)}건` : ""}</span>`;
+  };
+  const li = (p, i) => `<li><b>${esc(p.title)}</b><span>${badge(p)}</span>${lvLine(p)}<span>${esc(p.why)}</span><button type="button" class="see" data-copy="${i}">이름 복사</button></li>`;
+  const group = (g, head) => { const rows = d.picks.map((p, i) => (p.grp || p.cc || "KR") === g ? li(p, i) : "").join(""); return rows ? `<p class="rechead">${head}</p><ol class="points">${rows}</ol>` : ""; };
+  const uniq = a => a.filter((x, i) => a.indexOf(x) === i);
+  const cell = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
+  $("#rOut").innerHTML = `<p class="rechead" style="margin-top:0">이 공고는 이렇게 읽었어요</p><div class="recjob">` +
+    cell("직군", uniq(d.subs.map(x => x.fam)).map(esc).join(" · ")) + cell("직무", d.subs.map(x => esc(x.sub)).join(" · ")) +
+    (d.level && d.level !== "모름" ? cell("경력 수준", esc(d.level)) : "") + (d.focus && d.focus.length ? cell("맡는 분야", d.focus.map(esc).join(", ")) : "") + `</div>
+    ${group("KR", "한국 시장에 맞는 이름")}${group("US", "참고 · 미국에서는 이렇게 불러요")}
+    <p class="muted" style="margin:12px 0 0">AI 가 고른 것이라 틀릴 수 있습니다. 직무를 잘못 읽었으면 아래에서 직무를 바꿔 이름 목록을 직접 봐 주세요.</p>`;
+  $("#rOut").hidden = false;
+  $("#rOut").querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
+    const t = d.picks[+b.dataset.copy].title;
+    try { await navigator.clipboard.writeText(t); b.textContent = "복사했어요"; } catch (e) { b.textContent = "복사하지 못했어요"; }
+    setTimeout(() => b.textContent = "이름 복사", 1500);
+  });
+  if (!$("#gBody").value.trim()) $("#gBody").value = body;
+  if (d.subs[0] && T.subs.some(x => x.sub === d.subs[0].sub)) pick(d.subs[0].sub);   // 아래 이름 목록 · 다른 탭도 그 직무로 맞춘다
+}
+
+/* 공고에 연차 · 자리 높이 · 맡을 일이 없으면 추천 전에 되묻는다. 고르면 그 답을 같이 보내 다시 추천받는다 */
+const ASK_Q = {
+  level: ["몇 년차를 뽑나요?", [["신입", "신입 (0~1년)"], ["주니어", "2~3년"], ["미들급", "4~7년"], ["시니어", "8~11년"], ["리더급", "12년 이상"]]],
+  lead: ["사람을 이끄는 자리인가요?", [["팀원", "아니요 · 팀원"], ["리더", "네 · 팀장 · 파트장 등"]]],
+};
+function askMore(d, more) {
+  const ans = {...more}, qs = d.ask.filter(k => ASK_Q[k]);
+  $("#rOut").innerHTML = `<p class="rechead">공고에 빠진 내용이 있어요. 골라 주셔야 추천할 수 있어요.</p>` +
+    qs.map(k => `<p class="recsub" style="margin-bottom:6px">${ASK_Q[k][0]}</p><div class="row" style="margin:0 0 12px">${ASK_Q[k][1].map(([v, t]) => `<button type="button" class="see" data-k="${k}" data-v="${v}">${t}</button>`).join("")}</div>`).join("") +
+    `<div class="row"><button type="button" class="go" id="rAgain" disabled>이 내용으로 추천받기</button></div>`;
+  $("#rOut").hidden = false;
+  $("#rOut").querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
+    ans[b.dataset.k] = b.dataset.v;
+    $("#rOut").querySelectorAll(`[data-k="${b.dataset.k}"]`).forEach(x => x.classList.toggle("on", x === b));
+    $("#rAgain").disabled = !qs.every(k => ans[k]);
+  });
+  $("#rAgain").onclick = () => runRec(ans);
+}
+
+/* ── ②-2 AI 비교 ── */
+// 중간 서버 주소는 site.js 의 JDSite.ai. PC 에서 시험할 때만 ?ai=http://127.0.0.1:8787 로 바꿀 수 있다
+const LOCAL = ["127.0.0.1", "localhost"].includes(location.hostname);
+const AI_URL = ((LOCAL && new URLSearchParams(location.search).get("ai")) || (window.JDSite && JDSite.ai) || "").replace(/\/$/, "");
+let AI_BUSY = false;
+/* 예시 공고: examples/<직무>.json (jd_examples.py 가 만든다. 회사 이름은 가려져 있음) */
+const EX = {};            // 직무 → 예시 목록 (없으면 [])
+let EX_SHOW = [], EX_AT = 0, EX_MARK = "";
+const exSlug = sub => sub.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const grams = s => { const t = s.toLowerCase().replace(/[^0-9a-z가-힣]+/g, ""), g = new Set(); for (let i = 0; i < t.length - 1; i++) g.add(t.slice(i, i + 2)); return g; };
+async function exLoad() {
+  const s = T.subs[+$("#gSub").value];
+  if (!s) return;
+  if (!(s.sub in EX)) EX[s.sub] = await get("examples/" + exSlug(s.sub) + ".json").then(d => d.items || [], () => []);
+  if (T.subs[+$("#gSub").value] !== s) return;
+  const inds = [...new Set(EX[s.sub].map(x => x.ind))];
+  $("#gInd").innerHTML = `<option value="">업종 전체</option>` + inds.map(i => `<option>${esc(i)}</option>`).join("");
+  $("#gInd").hidden = inds.length < 2;
+  exRank();
+}
+/* 예시 고르기: ① 공고명이 비슷한 것 → ② 그 중 본문이 비슷한 것 → ③ 그 중 점수 높은 순.
+   공고명은 한국어·영어 낱말을 한쪽으로 맞춘 뒤 견준다 (리크루터 = recruiter = 채용 담당자) */
+const T_SYN = [[/talent\s*acquisition|recruit(er|ing|ment)?|리크루[터팅]|인재\s*(영입|확보|채용)|채용/g, " recruit "], [/head\s*hunt(er|ing)?|헤드\s*헌[터팅]|sourc(er|ing)|소서|소싱/g, " recruit sourcing "],
+  [/developer|engineer(ing)?|개발자|엔지니어|개발/g, " engineer "], [/back[\s-]*end|백\s*엔드|서버/g, " backend "], [/front[\s-]*end|프[론런]트\s*엔드|프[론런]트/g, " frontend "],
+  [/designer|design|디자이너|디자인/g, " design "], [/market(er|ing)|마케[터팅]/g, " marketing "], [/analy(st|tics|sis)|애널리스트|분석가|분석/g, " analyst "], [/데이터/g, " data "],
+  [/product|프로덕트|프로\s*덕트/g, " product "], [/project|프로젝트/g, " project "], [/sales|세일즈|영업/g, " sales "], [/human\s*resources?|\bhr[a-z]*\b|인사/g, " hr "],
+  [/financ(e|ial)|재무/g, " finance "], [/account(ing|ant)|회계/g, " accounting "], [/legal|counsel|법무|변호사/g, " legal "], [/plann(er|ing)|기획자|기획/g, " planner "],
+  [/operations?|오퍼레이션|운영/g, " operation "], [/content|콘텐츠|컨텐츠/g, " content "], [/research(er)?|리서[처치]|연구원|연구/g, " research "], [/security|보안|시큐리티/g, " security "],
+  [/brand(ing)?|브랜[드딩]/g, " brand "], [/tech(nical|nology)?|테크니컬|테크|기술/g, " tech "], [/partner(ship)?s?|파트너십|파트너/g, " partner "], [/strateg(y|ic)|전략/g, " strategy "], [/customer|고객/g, " customer "], [/support|서포트|지원/g, " support "],
+  [/lead(er)?|리더|리드|head of|헤드|총괄|책임자/g, " lead "], [/intern(ship)?|인턴/g, " intern "],
+  [/senior|시니어|sr\.?|junior|주니어|jr\.?|staff|principal|manager|매니저|담당자|담당|specialist|스페셜리스트|전문가|associate|신입|경력|정규직|계약직|모집|[0-9]+\s*(년|개월)[^\s]*/g, " "]];
+const tWords = t => { let v = " " + String(t || "").toLowerCase().replace(/[\[\](){}<>|·,\/&+_:~-]+/g, " ") + " "; T_SYN.forEach(([re, to]) => { v = v.replace(re, to); }); return [...new Set(v.split(/\s+/).filter(w => w.length > 1))]; };
+const tSim = (a, b) => { if (!a.length || !b.length) return 0; const B = new Set(b); let hit = 0; a.forEach(w => { if (B.has(w)) hit++; else if (b.some(v => v.length > 2 && w.length > 2 && (v.includes(w) || w.includes(v)))) hit += .5; }); return hit / a.length; };
+let EX_NOTE = "";
+function exRank() {
+  const s = T.subs[+$("#gSub").value], all = (s && EX[s.sub]) || [], ind = $("#gInd").value;
+  const tw = tWords($("#gTitle").value), mine = grams($("#gBody").value);
+  const base = x => x.score != null ? x.score : x.have;
+  const bSim = x => { if (mine.size < 40) return 0; if (!x.g) x.g = grams(x.body); let hit = 0; for (const g of mine) if (x.g.has(g)) hit++; return hit / mine.size; };
+  let nT = 0;
+  const pick = (list, n) => {
+    list.forEach(x => { if (!x.tw) x.tw = tWords(x.title); x._t = tw.length ? tSim(tw, x.tw) : 0; x._b = bSim(x); });
+    const pool = ind && list.some(x => x.ind === ind) ? list.filter(x => x.ind === ind) : list;
+    // ① 공고명이 비슷한 것. 넉넉히 모자라면 나머지에서 채운다
+    const bestT = Math.max(0, ...pool.map(x => x._t)), near = tw.length ? pool.filter(x => x._t >= Math.max(.5, bestT - .2)) : [];
+    nT += near.length;
+    const out = [], take = (cand, m) => {
+      // ② 본문 비슷한 윗부분(절반, 적어도 m×2개) → ③ 점수 높은 순
+      const top = mine.size < 40 ? cand : cand.slice().sort((p, q) => q._b - p._b).slice(0, Math.max(m * 2, Math.ceil(cand.length / 2)));
+      top.slice().sort((p, q) => base(q) - base(p)).slice(0, m).forEach(x => out.push(x));
+    };
+    take(near, n);
+    if (out.length < n) take(pool.filter(x => !out.includes(x)).sort((p, q) => q._t - p._t).slice(0, tw.length ? Math.max(8, n * 3) : pool.length), n - out.length);
+    return out;
+  };
+  // 한국 예시 2개 + 미국 예시(영어) 1개. AI 에게는 한국 예시만 보낸다
+  const ko = all.filter(x => x.lang !== "en"), en = all.filter(x => x.lang === "en");
+  EX_SHOW = pick(ko, 2).concat(pick(en, 1)); EX_AT = 0; EX_MARK = "";
+  EX_NOTE = !all.length ? "" : tw.length ? (nT ? `이 직무 예시 후보 ${f(all.length)}개 가운데 공고명이 비슷한 ${f(nT)}개에서 먼저 골랐어요.` : `이 직무 예시 후보 ${f(all.length)}개 가운데 공고명이 비슷한 공고가 없어, 본문이 비슷하고 점수가 높은 공고를 골랐어요.`) : `공고명을 적으면 이 직무 예시 후보 ${f(all.length)}개 가운데 공고명이 비슷한 공고부터 골라요.`;
+  exDraw();
+}
+const exName = i => { const x = EX_SHOW[i], en = x && x.lang === "en", same = EX_SHOW.filter(y => (y.lang === "en") === en), at = same.indexOf(x) + 1; return (en ? "미국" : "한국") + (same.length > 1 ? " " + at : "") + (x && x.score != null ? ` <small>${x.score}점</small>` : ""); };
+/* 영어 예시를 한국어로 옮겨 본다 (한 번 옮긴 글은 다시 안 부른다) */
+/* 긴 글을 줄 경계에서 1,500자쯤씩 자른다 (끝 조각이 너무 짧으면 앞에 붙인다) */
+function trCut(body) {
+  const out = []; let cur = [], n = 0;
+  body.split(/\n/).forEach(l => { if (n + l.length > 1500 && n > 400) { out.push(cur.join("\n")); cur = []; n = 0; } cur.push(l); n += l.length + 1; });
+  const last = cur.join("\n");
+  if (out.length && last.trim().length < 400) out[out.length - 1] += "\n" + last; else if (last.trim()) out.push(last);
+  return out;
+}
+/* 브라우저에 번역 기능이 들어 있으면(PC 크롬) 그걸로 먼저 빠르게 옮겨 보여 준다. 없거나 답이 없으면 조용히 넘어간다 */
+async function trFast(src, fast, paint) {
+  try {
+    if (!("Translator" in self)) return;
+    const o = {sourceLanguage: "en", targetLanguage: "ko"};
+    const a = await Promise.race([Translator.availability(o), new Promise(r => setTimeout(() => r("none"), 1500))]);
+    if (a !== "available" && a !== "downloadable") return;
+    const tr = await Translator.create(o);
+    await Promise.all(src.map(async (t, i) => { fast[i] = (await Promise.all(t.split("\n").map(l => l.trim() ? tr.translate(l) : ""))).join("\n"); paint(); }));
+  } catch (e) {}
+}
+/* 번역: 브라우저 번역이 되면 그것만 쓰고, 안 되면 AI 를 조각마다 한꺼번에 불러 먼저 온 조각부터 보여 준다. 'AI 로 다듬기'(ai=1)는 AI 를 바로 부른다 */
+async function exTr(x, ai) {
+  if (x.trBusy) return;
+  const src = x.trSrc || (x.trSrc = trCut(x.body)), got = x.trGot || (x.trGot = src.map(() => null)), fast = x.trFast || (x.trFast = src.map(() => null));
+  const all = () => src.every((t, i) => got[i] || fast[i]);
+  if (!ai && all()) { x.showTr = !x.showTr; exDraw(); return; }
+  let msg = "", viaAI = false;
+  const paint = () => {
+    const n = got.filter(Boolean).length, nf = fast.filter(Boolean).length;
+    x.tr = n || nf ? {title: x.trTitle || x.title, body: src.map((t, i) => got[i] || fast[i] || t).join("\n")} : null;
+    x.trOk = all(); x.trDone = n === src.length;
+    x.trMsg = x.trBusy ? (viaAI ? `${nf ? "더 다듬은 번역으로 바꾸는" : "한국어로 옮기는"} 중이에요… (${n}/${src.length} 조각)` : "한국어로 옮기는 중이에요…")
+      : x.trDone ? "" : x.trOk ? (n ? "일부는 브라우저의 빠른 번역이에요." : "브라우저의 빠른 번역이에요. 말이 어색하면 'AI 로 다듬기'를 눌러 주세요.")
+      : n ? "일부는 옮기지 못했어요. 한 번 더 누르면 남은 부분만 옮겨요." : msg || "지금은 번역하지 못했어요. 조금 뒤 다시 눌러 주세요.";
+    exDraw();
+  };
+  x.trBusy = true; x.showTr = true; paint();
+  // ① 브라우저 번역이 되면 그걸로 끝낸다 (AI 를 부르지 않는다). 4초 안에 안 되면 AI 로 넘어간다
+  if (!ai && !x.trTried) {
+    x.trTried = 1;
+    await Promise.race([trFast(src, fast, () => { if (!x.trDone) paint(); }), new Promise(r => setTimeout(r, 4000))]);
+    if (all()) { x.trBusy = false; paint(); return; }
+  }
+  // ② AI: 조각마다 한꺼번에 불러서 먼저 온 조각부터 바꾼다
+  viaAI = true; paint();
+  await Promise.all(src.map(async (t, i) => {
+    for (let k = 0; k < 2 && !got[i]; k++) {
+      try {
+        const r = await fetch(AI_URL + "/translate", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({title: x.title, body: t, part: 1})});
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.ok && d.text) { got[i] = d.text; if (i === 0 && d.title) x.trTitle = d.title; }
+        else { msg = d.message || msg; if (/^limit/.test(d.error || "")) break; }
+      } catch (e) { msg = "연결이 잠시 끊겼어요. 조금 뒤 다시 눌러 주세요."; }
+    }
+    paint();
+  }));
+  x.trBusy = false; paint();
+}
+/* 예시 본문을 어느 공고든 같은 틀(여섯 칸)로 나눈다. 제목 줄을 보고 칸을 정하고, 칸이 안 잡히는 제목은 그 칸 안의 작은 제목으로 둔다 */
+const SEC = [
+  ["do", "하는 일", /담당\s*업무|주요\s*업무|수행\s*업무|업무\s*(내용|소개)|직무\s*(내용|소개)|하는\s*일|하게\s*될\s*일|이런\s*(일|업무)|어떤\s*일|업무|역할|책임|미션|responsibilit|how you.?ll|make a difference|what you.?ll (own|work on|drive|lead)|what you.?(ll| will| would) (do|be doing)|what you do\b|the (role|job|position|opportunity)|your (role|impact)|duties|accountabilit|in this role|job (summary|description|overview)|position (summary|overview)|day.to.day/i],
+  ["pref", "우대 사항", /우대|이런\s*분이면|더\s*좋|있으면\s*좋|플러스|preferred|nice to have|bonus|\bplus\b|desired|extra credit|stand out/i],
+  ["req", "자격 요건", /자격|지원\s*요건|필수|요건|이런\s*(분|동료|사람)|찾고\s*있|찾습니다|찾아요|원해요|함께하고\s*싶|필요한\s*(역량|경험)|qualif|requirement|what you.?(ll| will)? ?(should|need|bring|have)|who you are|must.have|minimum|you (have|are|bring)\b|skills|experience\b|education|about you/i],
+  ["cond", "근무 조건 · 복지", /근무\s*(조건|지|형태|환경|시간|장소)|고용\s*형태|성장할|성장\s*지원|급여|연봉|보상|처우|복리|복지|혜택|지원\s*제도|benefit|compensation|salary|\bpay\b|perks|we offer|what we offer|total rewards|location|work (environment|arrangement)|schedule/i],
+  ["proc", "전형 · 기타", /전형|절차|지원\s*(방법|서류)|이렇게\s*(합류|지원)|합류\s*(여정|과정)|접수|제출|유의|참고|기타|안내|확인해|여정|legal|equal|eeo|how to apply|process|accommodation|disclaimer|privacy|notice|additional information/i],
+  ["intro", "회사 · 팀 소개", /소개|우리는|우리\s*팀|팀에서|팀은|팀에\s*대해|조직|합류|한마디|about|who we are|our (team|mission|story|company|culture)|the team|mission|overview|why /i],
+];
+const SEC_NAME = Object.fromEntries(SEC.map(x => [x[0], x[1]])), SEC_ORDER = ["do", "req", "pref", "intro", "cond", "proc"];
+const BUL = /^(?:[-•·*▪◦✔✅▶▷]|\d+[.)])\s+/, LEGAL = /equal (employment )?opportunity|without regard to|background check|평등한 고용|차별 없이|reasonable accommodation/i;
+function exSplit(body) {
+  let ls = body.split(/\n/).map(l => l.trim()).filter(Boolean);
+  const end = ls.findIndex((l, i) => i > 5 && /^(지원하기|전체 채용공고 목록으로 돌아가기|Apply( now)?)$/i.test(l));     // 보관된 글에 붙은 버튼 뒤는 버린다
+  if (end > 0) ls = ls.slice(0, end);
+  // 줄마다 # 을 붙인 공고는 # 을 제목 표시로 안 본다 (그런 줄은 목록으로)
+  const flood = ls.filter(l => /^#{1,4}\s/.test(l)).length > ls.length * 0.4;
+  const hint = h => SEC.find(x => x[2].test(h));
+  if (flood) ls = ls.map(l => { const t = l.replace(/^#{1,4}\s+/, ""); return t === l ? l : /^[\[【]/.test(t) ? t : t.length <= 20 && hint(t) && !/[.。]$|(분|경험|능력|역량|이상|가능)$/.test(t) ? l : "- " + t; });
+  const out = {};
+  let cur = "intro";
+  const put = (k, kind, t) => (out[k] = out[k] || []).push([kind, t]);
+  ls.forEach((l, i) => {
+    const marked = /^#{1,4}\s/.test(l) || /^[\[【<(][^\]】>)]{2,40}[\]】>)]$/.test(l) || /^[■◆▶◼●□▣✦★☑🔹📌💡]\s?\S/.test(l) || /^\*\*[^*]{2,40}\*\*:?$/.test(l);
+    const next = ls[i + 1] || "", bare = l.replace(/^- /, "");
+    const isBul = BUL.test(l), noEnd = !/[.。!?,]$/.test(bare);
+    const bulHead = isBul && l.replace(BUL, "").length <= 10 && hint(l.replace(BUL, "")) && !/(분|경험|능력|역량|이상|가능)$/.test(l);
+    const plain = bulHead || !flood && !isBul && noEnd && (bare.length <= 30 && bare.split(/\s+/).length <= 7 && hint(bare) && !/(분|경험|능력|역량|이상|가능)$/.test(bare) || l.length <= 42 && !/(다|요)$/.test(l) && (BUL.test(next) || /:$/.test(l)));
+    if (marked || plain) {
+      const h = (bulHead ? l.replace(BUL, "") : bare).replace(/^#{1,4}\s+/, "").replace(/^\d+[.)]\s*/, "").replace(/^[\[【<(]|[\]】>)]$/g, "").replace(/^[■◆▶◼●□▣✦★☑🔹📌💡]\s?/, "").replace(/^\*\*|\*\*:?$/g, "").replace(/:$/, "").trim();
+      const sw = h.length <= 30 && (!/[.。]$/.test(h) || /^#{1,4}\s/.test(l)) && !/^[■◆▶◼●□▣✦★☑🔹📌💡※]/.test(l.replace(/^#{1,4}\s+/, "")) ? hint(h) : null;
+      if (sw) cur = sw[0];
+      if (!sw || h.replace(/\s/g, "") !== SEC_NAME[cur].replace(/[\s·]/g, "")) put(cur, "h", h);
+      return;
+    }
+    if (LEGAL.test(l)) { put("proc", "p", l); return; }
+    put(cur, BUL.test(l) ? "li" : "p", l.replace(BUL, ""));
+  });
+  return out;
+}
+function exDraw() {
+  $("#gExTabs").innerHTML = EX_SHOW.map((x, i) => `<button type="button" aria-pressed="${i === EX_AT}" data-i="${i}">${exName(i)}</button>`).join("");
+  $("#gExTabs").querySelectorAll("button").forEach(b => b.onclick = () => { EX_AT = +b.dataset.i; EX_MARK = ""; exDraw(); });
+  const x = EX_SHOW[EX_AT], box = $("#gEx");
+  if (!x) { box.innerHTML = `<p class="empty">이 직무는 아직 보여 드릴 예시가 없어요.</p>`; return; }
+  const mark = t => { const e = esc(t), m = EX_MARK && esc(EX_MARK), i = m ? e.indexOf(m) : -1; return i < 0 ? e : e.slice(0, i) + "<mark>" + m + "</mark>" + e.slice(i + m.length); };
+  const tr = x.lang === "en" && x.showTr && x.tr && !EX_MARK, src = tr ? x.tr : x;
+  const secs = exSplit(src.body), keys = SEC_ORDER.filter(k => secs[k] && secs[k].some(r => r[0] !== "h"));
+  const main = keys.filter(k => k === "do" || k === "req" || k === "pref"), size = k => secs[k].reduce((n, r) => n + r[1].length, 0);
+  const lines = keys.map(k => {
+    const inner = secs[k].map(([kind, t]) => kind === "h" ? `<h5>${mark(t)}</h5>` : `<p${kind === "li" ? ' class="li"' : ""}>${mark(t)}</p>`).join("");
+    const open = inner.includes("<mark>") || (main.length ? main.includes(k) : k === keys[0]);
+    return `<details class="sec"${open ? " open" : ""}><summary><b>${SEC_NAME[k]}</b> <span>${f(size(k))}자</span></summary>${inner}</details>`;
+  }).join("");
+  const trBtn = x.lang === "en" && AI_URL ? ` <button type="button" class="see" id="gTr"${x.trBusy ? " disabled" : ""}>${x.tr && !x.trOk && !x.trBusy ? "남은 부분 번역" : tr ? "원문 보기" : "번역해서 보기"}</button>${tr && x.trOk && !x.trDone && !x.trBusy ? ` <button type="button" class="see" id="gTrAi">AI 로 다듬기</button>` : ""}${x.trMsg ? ` <span class="trmsg">${esc(x.trMsg)}</span>` : ""}` : "";
+  const st = box.scrollTop;
+  box.innerHTML = `<div class="exmeta"><span class="tag">${esc(x.ind)}</span> ${x.lang === "en" ? "미국 공고 · " : ""}${f(x.len)}자${x.score != null ? ` · <b title="전체 공고에 쓰는 규칙으로 어림한 점수예요. AI 가 매긴 점수와는 잣대가 조금 달라요.">어림 ${x.score}점</b>` : ""}${trBtn}${EX_NOTE ? `<span class="trmsg">${esc(EX_NOTE)}</span>` : ""}</div><h3>${esc(src.title)}</h3>${lines}`;
+  if ($("#gTr")) $("#gTr").onclick = () => { EX_MARK = ""; exTr(x); };
+  if ($("#gTrAi")) $("#gTrAi").onclick = () => { EX_MARK = ""; exTr(x, 1); };
+  const m = box.querySelector("mark");
+  box.scrollTop = m ? Math.max(0, m.offsetTop - box.offsetTop - 60) : x.trBusy ? st : 0;
+}
+async function runAI() {
+  const info = $("#gInfo"), body = $("#gBody").value.trim(), s = T.subs[+$("#gSub").value];
+  if (AI_BUSY) return;
+  if (!AI_URL) { info.textContent = "AI 진단은 아직 준비 중이에요."; return; }
+  if (body.length < 100) { info.textContent = "글이 너무 짧아요 (100자 이상 넣어 주세요)."; return; }
+  exRank();
+  AI_BUSY = true; $("#gGo").disabled = true;
+  const steps = ["공고를 지원자의 눈으로 읽는 중이에요… (10~20초쯤 걸려요)", "10가지 기준에 단계를 매기는 중이에요…", "거의 다 됐어요…"];
+  let at = 0; info.textContent = steps[0];
+  const tick = setInterval(() => { at = Math.min(at + 1, steps.length - 1); info.textContent = steps[at]; }, 8000);
+  const run = ++AI_RUN;
+  try {
+    // 다른 회사가 그 기준을 어떻게 썼는지 (예시 공고에서 뽑아 둔 대목) 를 함께 보낸다
+    const refs = {};
+    EX_SHOW.filter(x => x.lang !== "en").slice(0, 3).forEach(x => Object.entries(x.ev || {}).forEach(([k, v]) => { if (v && v[0]) (refs[k] = refs[k] || []).push(v[0]); }));
+    AI_Q = {body, sub: s.sub, title: $("#gTitle").value.trim(), refs};
+    // ① 점수부터 받아 바로 보여 준다
+    const g = await aiPost({...AI_Q, step: "grade"});
+    clearInterval(tick);
+    if (!g.ok) { info.textContent = g.message || "지금은 답을 받지 못했어요. 잠시 뒤 다시 해 주세요."; return; }
+    showAI(g, s.sub);
+    if (!(g.need || []).length) { g.tips = []; AI_TIPS(); info.textContent = ""; return; }
+    // ② 제안은 뒤따라 채운다
+    info.textContent = "점수가 나왔어요. 채우면 좋을 3가지를 쓰는 중이에요…";
+    // 한 장씩 따로 불러서, 오는 대로 그 카드만 채운다
+    g.tips = g.need.map(x => ({...x, wait: true}));
+    AI_TIPS();
+    await Promise.all(g.need.map(async (x, i) => {
+      let t; try { t = await aiPost({...AI_Q, step: "tips", need: [x]}); } catch (e) { t = {}; }
+      if (run !== AI_RUN) return;
+      const p = t.ok && (t.tips || [])[0];
+      if (p) { g.tips[i] = p; if (p.basic) g.tipsFail = 1; }
+      else g.tips[i] = {...x, wait: false, lost: t.message || "이 제안은 받지 못했어요. 잠시 뒤 진단을 다시 눌러 주세요."};
+      AI_TIPS();
+    }));
+    if (run !== AI_RUN) return;
+    info.textContent = "";
+  } catch (e) { info.textContent = "연결이 잠시 끊겼어요. 잠시 뒤 다시 해 주세요."; }
+  finally { clearInterval(tick); AI_BUSY = false; $("#gGo").disabled = false; }
+}
+let AI_RUN = 0, AI_Q = null, AI_TIPS = () => {};
+async function aiPost(q) {
+  const r = await fetch(AI_URL + "/advise", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(q)});
+  const d = await r.json().catch(() => ({}));
+  return r.ok && d.ok ? d : {ok: false, message: d.message};
+}
+/* 넣을 글 초안: 그 제안에서 달라고 할 때만 받는다 */
+async function aiDraft(d, p) {
+  if (p.busy || !AI_Q) return;
+  const run = AI_RUN, x = (d.need || []).find(n => n.k === p.k) || {k: p.k, lv: p.lv};
+  p.busy = true; p.msg = ""; AI_TIPS();
+  let a;
+  try { a = await aiPost({...AI_Q, step: "draft", need: [x], tip: p.title}); } catch (e) { a = {ok: false, message: "연결이 잠시 끊겼어요. 다시 눌러 주세요."}; }
+  p.busy = false;
+  if (a.ok && a.draft) p.draft = a.draft; else p.msg = a.message || "초안을 받지 못했어요. 다시 눌러 주세요.";
+  if (run === AI_RUN) AI_TIPS();
+}
+/* 초안의 [빈칸] 을 점선 칸으로 */
+function blanks(text) {
+  return String(text || "").split("[").map((part, i) => {
+    if (!i) return esc(part);
+    const j = part.indexOf("]");
+    return j < 0 || j > 40 ? esc("[" + part) : "<i>" + esc(part.slice(0, j)) + "</i>" + esc(part.slice(j + 1));
+  }).join("");
+}
+function showAI(d, sub) {
+  const t = v => esc(v == null ? "" : v), R = Object.fromEntries((d.rubric || []).map(r => [r.k, r])), LV = d.levels || ["없음", "이름뿐", "내용이 보임", "장면이 그려짐"];
+  const P = d.peer || {}, q = P.q || [], who = P.by === "sub" ? "같은 직무(" + t(sub) + ")" : "한국 회사 전체";
+  // 점수 + 같은 직무 공고들의 점수 범위
+  const pic = String(d.picture || "");
+  $("#gScore").innerHTML = `<div class="scorebox"><div class="scorenum">${+d.score || 0}<small>점 / 100</small></div><p class="pic">${t(pic)}</p></div>`
+    + (q.length === 4 ? `<div class="scale" role="img" aria-label="내 공고 ${+d.score}점, ${who} 공고의 가운데 점수 ${q[1]}점"><div class="band" style="left:${q[0]}%;width:${q[2] - q[0]}%"></div><div class="mid" style="left:${q[1]}%"></div><div class="me" style="left:${+d.score}%"></div><span class="lme" style="left:${+d.score}%">내 공고 ${+d.score}</span><span class="lmid" style="left:${q[1]}%">가운데 ${q[1]}</span></div>
+      <p class="muted">${who} 공고 ${f(P.n)}개(회사 ${f(P.co)}곳)는 절반이 ${q[0]}~${q[2]}점 사이(하늘색)에 있고, 위 10% 는 ${q[3]}점부터예요. 이 범위는 모아 둔 공고를 낱말 규칙으로 어림해 매긴 것이라, AI 가 읽은 내 점수와 딱 맞는 눈금은 아니에요. 참고로만 봐 주세요.</p>` : "");
+  // 채울 3가지
+  // 다른 회사 대목: 구호보다 숫자 · 이름이 든 구체적인 줄을 먼저. 예시 하나에서 한 줄씩, 두 개까지
+  const solid = v => (/[0-9]/.test(v) ? 2 : 0) + (/[A-Za-z]{2,}/.test(v) ? 1 : 0) + (v.length >= 30 && v.length <= 170 ? 1 : 0) - (v.includes("○○") ? 1 : 0) - (/미션|마음|정신|가치|문화를|자부|진심/.test(v) ? 2 : 0);
+  const others = k => { const all = []; EX_SHOW.forEach((x, i) => { if (x.lang === "en" || !x.ev || !x.ev[k]) return; const best = x.ev[k].slice().sort((p, q) => solid(q) - solid(p))[0]; if (best && solid(best) >= 3 && /[0-9]/.test(best)) all.push([i, best]); });
+    return all.sort((p, q) => solid(q[1]) - solid(p[1])).slice(0, 2); };
+  AI_TIPS = () => {
+  // 제안이 아직 안 왔으면 채울 곳만 먼저 보여 준다
+  const list = d.tips || (d.need || []).map(x => ({...x, wait: true}));
+  $("#gPoints").innerHTML = list.map((p, i) => {
+    const r = R[p.k] || {}, o = others(p.k);
+    return `<li><span class="kline"><span class="tag warn">${t(r.name)}</span>지금 '${t(LV[p.lv])}' 단계 · 채우면 +${+p.up || 0}점쯤</span>
+      ${p.wait ? `<b class="muted">제안을 쓰는 중이에요…</b><dl><dt>지금 공고</dt><dd>${t(p.why)}</dd></dl></li>` : p.lost ? `<b class="muted">${t(p.lost)}</b><dl><dt>지금 공고</dt><dd>${t(p.why)}</dd></dl></li>` : `<b>${t(p.title)}</b>
+      <dl><dt>지금 공고</dt><dd>${t(p.now)}</dd><dt>적으면</dt><dd>${t(p.gain)}</dd>${(p.ask || []).length ? `<dt>팀에 물어볼 것</dt><dd><ul>${p.ask.map(a => `<li>${t(a)}</li>`).join("")}</ul></dd>` : ""}</dl>
+      ${p.draft ? `<div class="draft"><h4>이렇게 넣어 보세요 <button type="button" class="copy" data-i="${i}">복사</button></h4><p>${blanks(p.draft)}</p></div>`
+        : `<p class="muted"><button type="button" class="see mk" data-i="${i}"${p.busy ? " disabled" : ""}>${p.busy ? "초안을 쓰는 중이에요… (10초쯤)" : "넣을 글 초안 받기"}</button>${p.msg ? " " + t(p.msg) : ""}</p>`}
+      ${o.length ? `<div class="others"><h4>다른 회사는 이렇게 썼어요</h4>${o.map(([n, v]) => `<p>“${t(v.length > 150 ? v.slice(0, 150) + "…" : v)}” <button type="button" class="see" data-ex="${n}" data-q="${t(v.slice(0, 40))}">${exName(n)}에서 보기</button></p>`).join("")}</div>` : ""}</li>`}`;
+  }).join("") || `<p class="empty">${t(d.tipsMsg || "더 채울 곳을 찾지 못했어요. 잘 쓴 공고예요.")}</p>`;
+  if (d.tipsFail) $("#gPoints").insertAdjacentHTML("beforeend", `<p class="empty">지금 AI 가 붐벼서 일부 제안은 기본 문구로 보여 드려요. 잠시 뒤 한 번 더 누르면 이 공고에 맞춘 제안이 나와요.</p>`);
+  $("#gPoints").querySelectorAll(".mk").forEach(b => b.onclick = () => aiDraft(d, d.tips[+b.dataset.i]));
+  $("#gPoints").querySelectorAll(".see[data-ex]").forEach(b => b.onclick = () => { EX_AT = +b.dataset.ex; EX_MARK = b.dataset.q || ""; exDraw(); $("#gEx").scrollIntoView({block: "center", behavior: "smooth"}); });
+  $("#gPoints").querySelectorAll(".copy").forEach(b => b.onclick = () => { const p = d.tips[+b.dataset.i]; if (navigator.clipboard) navigator.clipboard.writeText(p.draft).then(() => { b.textContent = "복사했어요"; setTimeout(() => b.textContent = "복사", 1500); }, () => {}); });
+  };
+  AI_TIPS();
+  // 기준 10개 + 점수에 안 들어가는 추천 기준(비중 0: 보상과 근무 조건)
+  $("#gHow").innerHTML = `대원칙은 하나예요 — <b>${t(d.principle || "공고만 읽고도 그 회사에서 일하는 내 모습이 그려진다")}</b>. 이것을 지원자가 궁금해할 10가지 물음으로 나눠, 물음마다 <b>없음 → 한 줄뿐 → 사실이 있음 → 장면이 그려짐</b> 네 단계로 읽었어요. 중요한 물음일수록 점수에 크게 들어가요.`;
+  const opt = g => (R[g.k] || {}).w === 0;
+  $("#gGrades").innerHTML = (d.grades || []).slice().sort((a, b) => opt(a) - opt(b)).map(g => {
+    const r = R[g.k] || {}, p2 = P.p2 && P.p2[g.k];
+    if (opt(g)) return `<div class="grow gopt"><div class="gname"><b>${t(r.name)}</b><span>${t(r.q)}</span></div>
+      <div><span class="gtag">추천 · 점수에 안 들어가요</span></div>
+      <div class="gwhy">${g.quote ? `<q>“${t(g.quote)}”</q>` : ""}${g.lv >= 2 ? "지원자가 가장 궁금해하는 내용이 잘 적혀 있어요." : "지원자가 가장 궁금해하는 내용이에요. 따로 안내하는 페이지가 있다면 링크를 걸고, 적을 수 있다면 근무 방식 · 급여 기준 · 대표 복지 두세 가지를 적어 보세요."}${p2 != null ? `<span class="gpeer">${who} 공고 100개 중 ${p2}개쯤이 이 내용을 사실까지 적어요</span>` : ""}</div></div>`;
+    return `<div class="grow"><div class="gname"><b>${t(r.name)}</b><span>${t(r.q)}</span></div>
+      <div><span class="glv l${g.lv}">${t(LV[g.lv])}</span><div class="meter" aria-hidden="true">${[1, 2, 3].map(n => `<i${g.lv >= n ? ' class="on"' : ""}></i>`).join("")}</div></div>
+      <div class="gwhy">${g.quote ? `<q>“${t(g.quote)}”</q>` : ""}${t(g.why)}${p2 != null ? `<span class="gpeer">${who} 공고 100개 중 ${p2}개쯤이 이 내용을 사실까지 적어요</span>` : ""}</div></div>`;
+  }).join("");
+  $("#gGood").innerHTML = (d.good || []).map(g => `<p><b>잘 쓴 대목</b> · <q>“${t(g.quote)}”</q><br>${t(g.why)}</p>`).join("");
+  $("#gOut").hidden = false;
+  $("#gOut").scrollIntoView({block: "start", behavior: "smooth"});
+}
+
+/* ── ③④ 한국 · 미국 공고 ── */
+const bars = (rows, max, tail, cls = "") => rows && rows.length ? rows.map(r => `<div class="bar-row"><span class="nm">${esc(r[0])}</span><div class="bar ${cls}"><i style="width:${Math.min(100, r[1] * 100 / max)}%"></i></div><em>${tail(r)}</em></div>`).join("") : `<p class="empty">자료가 모자라요</p>`;
+function showCountry(ti, ji) {
+  const s = T.subs[ti], c = J.cards[ji], k = c && c.kr, u = c && c.us, pct = (a, b) => b ? Math.round(a * 100 / b) : 0;
+  const fam = (s || c).fam, krN = c ? c.kr_n : s.KR.posts, usN = c ? c.us_n : s.US.posts;
+  const yr = x => x.years_med != null ? x.years_med + "년" : "–";
+  const tiles = rows => rows.filter(Boolean).map(([a, b, d]) => `<div class="tile"><span>${a}</span><b>${esc(b)}</b><small>${esc(d)}</small></div>`).join("");
+  const box = (h, p, body) => `<div class="fig"><h2>${h}</h2><p class="muted">${p}</p>${body}</div>`;
+  const thin = (nm, n) => `<div class="fig" style="grid-column:1/-1"><p class="empty">${n ? `${nm}에는 이 직무 진행 중 공고가 ${f(n)}개뿐이라 (공고 ${J.min_post}개·회사 ${J.min_co}곳 미만) 자세히 세지 않았어요.` : `${nm}에는 지금 이 직무로 열린 공고가 없어요.`}</p></div>`;
+  const share = (rows, n, cls) => bars(rows, Math.max(...rows.map(x => x[1]), 1), r => `${pct(r[1], n)}% · ${f(r[1])}개`, cls);
+  const cut = o => ({...o, top: o.top.slice(0, 8)}), none = {posts: 0, companies: 0, top: []};
+  $("#kName").textContent = $("#uName").textContent = CUR;
+
+  // 한국
+  $("#kMeta").textContent = `직군 ${fam} · ${J.day} 기준 · 한국 진행 중 공고 ${f(J.total)}개(${f(J.companies)}곳) 가운데 이 직무`;
+  const top = k && k.level.slice().sort((a, b) => b[1] - a[1])[0];
+  $("#kTiles").innerHTML = tiles([
+    ["진행 중 공고", f(krN), k ? `회사 ${f(k.co)}곳` : s ? `회사 ${f(s.KR.companies)}곳` : ""],
+    k && ["지난 30일 새 공고", f(k.new30), "새로 올라온 공고 수"],
+    k && ["최소 경력 가운데값", yr(k), `년수를 적은 공고 ${f(k.years_n)}개`],
+    k && ["가장 많이 뽑는 레벨", top[0], `레벨을 아는 공고의 ${pct(top[1], k.level_known)}%`]]);
+  names($("#kNm"), $("#kNmMeta"), cut(s ? s.KR : none), "", "한국");
+  if (k) {
+    const hr = (k.hr_req && k.hr_req.length) || (k.hr_pref && k.hr_pref.length);
+    $("#kBody").innerHTML = box("경력 레벨", `레벨을 알 수 있는 ${f(k.level_known)}개 가운데 (전체의 ${pct(k.level_known, k.n)}%) · 가장 많은 것은 ${top[0]}`,
+        bars(k.level, Math.max(...k.level.map(x => x[1]), 1), r => `${pct(r[1], k.level_known)}% · ${r[1]}개`) +
+        (k.level_extra.length ? `<p class="muted">그 밖: ${k.level_extra.map(x => `${x[0]} ${x[1]}개`).join(" · ")}</p>` : "")) +
+      box("고용형태 · 업종", `전체 ${f(k.n)}개 · 업종은 회사 수`,
+        bars(k.emp, k.n, r => `${pct(r[1], k.n)}% · ${r[1]}개`) + `<p class="muted" style="margin-top:6px">어떤 업종 회사가 뽑나</p>` +
+        bars(k.ind, Math.max(...k.ind.map(x => x[1]), 1), r => `${r[1]}곳`)) +
+      (hr ? box("자격요건에 나오는 HR 전문 말", `자격요건 칸이 있는 ${f(k.n_req)}개 가운데`, bars(k.hr_req, 100, r => `${r[1]}% · ${r[2]}곳`)) +
+            box("우대사항에 나오는 HR 전문 말", `우대사항 칸이 있는 ${f(k.n_pref)}개 가운데`, bars(k.hr_pref, 100, r => `${r[1]}% · ${r[2]}곳`)) : "") +
+      box("자격요건에 자주 나오는 말", `자격요건 칸이 있는 ${f(k.n_req)}개 가운데`, bars(k.req, 100, r => `${r[1]}% · ${r[2]}곳`)) +
+      box("우대사항에 자주 나오는 말", `우대사항 칸이 있는 ${f(k.n_pref)}개 가운데`, bars(k.pref, 100, r => `${r[1]}% · ${r[2]}곳`)) +
+      box("학력 · 전공 · 자격증", "자격요건·우대사항에 그 말이 나온 공고", bars(k.edu, 100, r => `${r[1]}%`)) +
+      box("외국어", "자격요건·우대사항에 그 말이 나온 공고", bars(k.lang, 100, r => `${r[1]}%`));
+  } else $("#kBody").innerHTML = thin("한국", krN);
+
+  // 미국
+  $("#uMeta").textContent = `직군 ${fam} · ${J.us_day} 기준 · 미국 진행 중 공고 ${f(J.us_total)}개(${f(J.us_companies)}곳) 가운데 이 직무`;
+  $("#uTiles").innerHTML = tiles([
+    ["진행 중 공고", f(usN), u ? `회사 ${f(u.co)}곳` : s ? `회사 ${f(s.US.companies)}곳` : ""],
+    u && ["최소 경력 가운데값", yr(u), `년수를 적은 공고 ${f(u.years_n)}개`],
+    u && u.pay && ["연봉 가운데값", "$" + f(u.pay[1] * 1000), `가운데 절반 $${f(u.pay[0])}K ~ $${f(u.pay[2])}K · ${f(u.pay_n)}개 공고`]]);
+  names($("#uNm"), $("#uNmMeta"), cut(s ? s.US : none), "us", "미국");
+  if (u) {
+    $("#uBody").innerHTML = box("레벨", `공고명에 적힌 말로 나눔 · 전체 ${f(u.n)}개`, share(u.level, u.n, "us")) +
+      box("연봉 · 최소 학력", u.pay ? `연봉을 적은 ${f(u.pay_n)}개 공고 · 1년 치로 맞춘 범위의 가운데` : "연봉을 적은 공고가 모자라요",
+        (u.pay ? `<p style="margin:2px 0 8px"><b style="font-size:1.3em">$${f(u.pay[1] * 1000)}</b> <span class="muted">가운데 절반 $${f(u.pay[0])}K ~ $${f(u.pay[2])}K</span></p>` : "") +
+        `<p class="muted" style="margin-top:6px">최소 학력 (적은 공고 ${f(u.degree_n)}개)</p>` + share(u.degree, u.degree_n, "us")) +
+      box("근무 형태", `적은 공고 ${f(u.workplace_n)}개 가운데`, share(u.workplace, u.workplace_n, "us")) +
+      box("고용형태 · 업종", `고용형태를 적은 ${f(u.emp_n)}개 · 업종은 회사 수`,
+        share(u.emp, u.emp_n, "us") + (u.ind.length ? `<p class="muted" style="margin-top:6px">어떤 업종 회사가 뽑나</p>` + bars(u.ind, Math.max(...u.ind.map(x => x[1]), 1), r => `${r[1]}곳`, "us") : "")) +
+      (u.req.length || u.pref.length
+        ? box("꼭 필요하다고 적는 역량", `본문을 읽은 ${f(u.n_req)}개 가운데`, bars(u.req, 100, r => `${r[1]}% · ${r[2]}곳`, "us")) +
+          box("있으면 좋다고 적는 역량", `본문을 읽은 ${f(u.n_pref)}개 가운데`, bars(u.pref, 100, r => `${r[1]}% · ${r[2]}곳`, "us")) : "");
+  } else $("#uBody").innerHTML = thin("미국", usN);
+}
+
+/* ── 시작 ── */
+Promise.all([get("titles.json"), get("jobcard.json"), get("../coverage.json").catch(() => null)]).then(([t, j, cov]) => {
+  T = t; J = j;
+  options($("#qSub"), T.subs, x => x.sub);
+  // 직무 칸 하나로: 누르면 전체 목록(직군별), 적으면 가까운 직무가 위로
+  const qList = $("#qList"), qIn = $("#q");
+  const qShow = on => { qList.hidden = !on; qIn.setAttribute("aria-expanded", on); };
+  const qDraw = () => {
+    const q = qIn.value.trim(), near = q.length >= 2 && !T.subs.some(x => x.sub === q) ? guess(q) : [];
+    const btn = i => `<button type="button" role="option" data-i="${i}" aria-selected="${T.subs[i].sub === CUR}">${esc(T.subs[i].sub)}</button>`;
+    const fams = [...new Set(T.subs.map(x => x.fam))].sort((a, b) => (a === "Other") - (b === "Other") || a.localeCompare(b));
+    qList.innerHTML = (near.length ? `<h4>가까운 직무</h4>` + near.map(btn).join("") : "")
+      + fams.map(fm => `<h4>${esc(fm)}</h4>` + T.subs.map((x, i) => x.fam === fm ? btn(i) : "").join("")).join("");
+    qList.querySelectorAll("button").forEach(b => b.onclick = () => { const sub = T.subs[+b.dataset.i].sub; qIn.value = sub; $("#qGuess").innerHTML = ""; pick(sub); qShow(false); });
+  };
+  const qOpenList = () => { qDraw(); qShow(true); const cur = qList.querySelector("[aria-selected=true]"); if (qList.querySelector("h4").textContent === "가까운 직무") qList.scrollTop = 0; else if (cur) qList.scrollTop = Math.max(0, cur.offsetTop - 120); };
+  qIn.onfocus = qOpenList; qIn.onclick = qOpenList;
+  $("#qOpen").onclick = () => qList.hidden ? (qOpenList(), qIn.focus()) : qShow(false);
+  qIn.addEventListener("input", () => { qDraw(); qShow(true); qList.scrollTop = 0; });
+  qIn.onkeydown = e => { if (e.key === "Escape") qShow(false); else if (e.key === "ArrowDown") { e.preventDefault(); if (qList.hidden) qOpenList(); const b = qList.querySelector("button"); if (b) b.focus(); } };
+  qList.onkeydown = e => { const bs = [...qList.querySelectorAll("button")], k = bs.indexOf(document.activeElement); if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); (bs[k + (e.key === "ArrowDown" ? 1 : -1)] || qIn).focus(); } else if (e.key === "Escape") { qShow(false); qIn.focus(); } };
+  document.addEventListener("pointerdown", e => { if (!e.target.closest(".combo")) qShow(false); });
+  let timer; $("#q").oninput = () => { clearTimeout(timer); timer = setTimeout(onQuery, 250); };
+  $("#qForm").onsubmit = e => { e.preventDefault(); clearTimeout(timer); onQuery(); qShow(false); };
+  $("#rGo").onclick = () => runRec();
+  options($("#gSub"), T.subs, x => x.sub);
+  $("#gGo").onclick = runAI;
+  const cnt = () => { const n = $("#gBody").value.length, c = $("#gCnt"); c.textContent = `${f(n)} / 12,000자`; c.classList.toggle("over", n > 12000); };
+  $("#gBody").addEventListener("input", cnt); cnt();
+  $("#gInd").onchange = exRank; $("#gBody").onchange = exRank; $("#gTitle").onchange = exRank;
+  if (!AI_URL) $("#gInfo").textContent = "AI 진단은 아직 준비 중이에요.";
+  // 첫 화면에서 ?q=채용 담당자 처럼 넘어오면 그 직무로 바로 연다. 없으면 보기로 한 직무를 띄운다
+  const q0 = (new URLSearchParams(location.search).get("q") || "").trim().slice(0, 80);
+  $("#q").value = q0;
+  if (!(q0 && onQuery())) pick((T.subs.find(x => x.sub === "Recruiting / Talent Acquisition") || T.subs[0]).sub);
+  if (cov) {
+    const last = r => { const d = (cov[r] || {}).days || []; return d.length ? d[d.length - 1] : null; };
+    const k = last("KR"), u = last("US");
+    $("#cover").textContent = `자료 덮은 정도 (${cov.updated}): ` + [k && `한국 ${k[2]}곳 가운데 ${k[1]}곳`, u && `미국 ${u[2]}곳 가운데 ${u[1]}곳`].filter(Boolean).join(" · ") + " 수집됨.";
+  }
+  tab(location.hash.slice(1) || (q0 ? "kr" : "titles"));
+  requestAnimationFrame(() => scrollTo({top: 0, behavior: "instant"}));
+}).catch(e => { document.querySelector("main").insertAdjacentHTML("beforeend", `<p class="empty">자료를 못 읽었어요: ${esc(e.message)}</p>`); });
+</script>
+</body>
+</html>

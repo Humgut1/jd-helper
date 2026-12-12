@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>자료 받기 — JD 도우미</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="../site.css">
+<style>
+/* 자료 받기: 나라 · 직무 · 내용을 골라 표(CSV) 나 JSON 으로 내려받는다. 자료는 ../helper/titles.json · jobcard.json (묶은 숫자만) */
+.step h2 span { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 17px; margin-right: 8px; }
+.pickbtn { font: 700 15px var(--sans); padding: 9px 18px; border-radius: 99px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer; }
+.pickbtn[aria-pressed=true] { background: var(--ink); color: #fff; }
+.pickbtn.kr[aria-pressed=true] { background: var(--orange); color: var(--ink); } .pickbtn.us[aria-pressed=true] { background: var(--blue); }
+.small { font: 700 13.5px var(--sans); padding: 6px 13px; border-radius: 99px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer; }
+.small:hover { background: var(--lemon); }
+.list { max-height: 300px; overflow: auto; border: 2px solid var(--ink); border-radius: 14px; background: var(--sunken); padding: 10px 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 2px 14px; }
+.list h3 { grid-column: 1/-1; margin: 8px 0 2px; font-size: 13px; color: var(--ink2); }
+.list h3:first-child { margin-top: 0; }
+label.ck { display: flex; gap: 8px; align-items: baseline; font-size: 14.5px; cursor: pointer; padding: 2px 0; min-width: 0; }
+label.ck input { accent-color: var(--ink); width: 16px; height: 16px; flex: none; translate: 0 2px; }
+label.ck small { color: var(--muted); white-space: nowrap; }
+.kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px 14px; }
+.kinds label.ck { align-items: flex-start; } .kinds label.ck span { display: grid; } .kinds label.ck small { white-space: normal; }
+#count { font-weight: 800; }
+.step .row select { flex: none; }
+#go[disabled] { opacity: .5; cursor: default; translate: none; }
+td, th { white-space: nowrap; } td:nth-child(5), td:last-child { white-space: normal; min-width: 10em; }
+</style>
+</head>
+<body>
+<script src="../site.js" data-page="data"></script>
+<main>
+  <header class="top">
+    <div>
+      <h1>자료 <mark class="g">받아 가기</mark></h1>
+      <p class="lead">나라 · 직무 · 내용을 고르면 그만큼만 표로 묶어 드려요. 엑셀에서 바로 열립니다.</p>
+      <p class="muted" id="meta">불러오는 중…</p>
+    </div>
+    <span class="peng bob" data-peng="plain"></span>
+  </header>
+
+  <section class="fig step">
+    <h2><span>1</span>어느 나라 공고인가요?</h2>
+    <div class="row">
+      <button type="button" class="pickbtn kr" data-cc="KR" aria-pressed="true">한국</button>
+      <button type="button" class="pickbtn us" data-cc="US" aria-pressed="true">미국</button>
+    </div>
+  </section>
+
+  <section class="fig step">
+    <h2><span>2</span>어떤 직무를 받을까요?</h2>
+    <div class="row">
+      <input type="text" id="find" placeholder="직무 이름으로 찾기 (예: Backend, Recruiting)" aria-label="직무 찾기" autocomplete="off">
+      <select id="fam" aria-label="직군"></select>
+      <button type="button" class="small" id="allOn">보이는 것 모두 고르기</button>
+      <button type="button" class="small" id="allOff">모두 빼기</button>
+    </div>
+    <div class="list" id="subs"></div>
+    <p class="muted"><span id="count"></span> 괄호 안은 진행 중 공고 수 (한국 · 미국).</p>
+  </section>
+
+  <section class="fig step">
+    <h2><span>3</span>어떤 내용을 받을까요?</h2>
+    <div class="kinds" id="kinds"></div>
+  </section>
+
+  <section class="fig step lemon">
+    <h2><span>4</span>받기</h2>
+    <div class="row">
+      <select id="fmt" aria-label="파일 형식">
+        <option value="csv">CSV (엑셀에서 열기)</option>
+        <option value="json">JSON (프로그램에서 쓰기)</option>
+      </select>
+      <button class="go" id="go">내려받기</button>
+      <span class="muted" id="info"></span>
+    </div>
+    <p class="muted">한 줄에 숫자 하나씩 들어 있는 긴 표입니다 (나라 · 직군 · 직무 · 항목 · 이름 · 값 · 단위 · 비고 · 기준일). 엑셀의 피벗 표로 돌려 보기 좋아요.</p>
+  </section>
+
+  <section class="fig">
+    <h2>미리 보기 <small class="muted">앞 20줄</small></h2>
+    <div class="scroll"><table id="prev"></table></div>
+  </section>
+  <p class="muted">회사 자체 채용 사이트의 공개 공고를 세어 묶은 숫자입니다. 공고 원문이나 회사별 숫자는 들어 있지 않아요. 공고 5개 · 회사 3곳이 안 되는 직무는 공고 수만 나옵니다. 출처를 밝히면 자유롭게 쓰셔도 됩니다. <a href="../about/">세는 법 · 출처</a></p>
+</main>
+<script>
+const $ = s => document.querySelector(s), f = n => Number(n).toLocaleString();
+const esc = s => String(s).replace(/[&<>"]/g, x => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[x]));
+const get = u => fetch(u, {cache: "no-cache"}).then(r => r.json());
+const COLS = ["나라", "직군", "직무", "항목", "이름", "값", "단위", "비고", "기준일"];
+// [열쇠, 이름, 설명]
+const KINDS = [
+  ["sum", "요약 숫자", "공고 수 · 회사 수 · 최소 경력 · 미국 연봉"],
+  ["names", "많이 쓰는 공고명", "이름마다 그 이름을 쓰는 회사 수"],
+  ["level", "경력 레벨", "신입 · 주니어 … 레벨마다 공고 수"],
+  ["req", "자격요건에 자주 적는 말", "그 말이 나온 공고 비율 (%)"],
+  ["pref", "우대사항에 자주 적는 말", "그 말이 나온 공고 비율 (%)"],
+  ["emp", "고용형태 · 근무 형태", "정규직 · 계약직, 미국은 재택 · 출근도"],
+  ["ind", "뽑는 회사의 업종", "업종마다 회사 수"],
+  ["edu", "학력 · 전공 · 외국어", "한국은 비율 (%), 미국은 최소 학력별 공고 수"],
+];
+let T, J, CARD = {}, ON = new Set(), KON = new Set(KINDS.map(k => k[0]));
+
+function rowsFor(s) {
+  const out = [], c = CARD[s.sub], cc = [...document.querySelectorAll("[data-cc][aria-pressed=true]")].map(b => b.dataset.cc);
+  const add = (nation, day, sec, name, val, unit, note = "") => out.push([nation, s.fam, s.sub, sec, name, val, unit, note, day]);
+  const list = (nation, day, sec, rows, unit, note) => (rows || []).forEach(r => add(nation, day, sec, r[0], r[1], unit, note ? note(r) : ""));
+  if (cc.includes("KR")) {
+    const k = c && c.kr, N = "한국", D = J.day, n = c ? c.kr_n : s.KR.posts;
+    if (KON.has("sum")) {
+      add(N, D, "요약", "진행 중 공고", n, "개", k ? "" : "공고가 적어 자세히 세지 않음");
+      if (k) {
+        add(N, D, "요약", "회사", k.co, "곳"); add(N, D, "요약", "지난 30일 새 공고", k.new30, "개");
+        if (k.years_med != null) add(N, D, "요약", "최소 경력 가운데값", k.years_med, "년", `년수를 적은 공고 ${k.years_n}개`);
+      }
+    }
+    if (KON.has("names")) s.KR.top.forEach(r => add(N, D, "공고명", r[0], r[1], "곳", (r[2] || []).join(" / ")));
+    if (k) {
+      if (KON.has("level")) { list(N, D, "경력 레벨", k.level, "개"); list(N, D, "경력 레벨 (그 밖)", k.level_extra, "개"); }
+      const co = r => `회사 ${r[2]}곳`;
+      if (KON.has("req")) { list(N, D, "자격요건", k.req, "%", co); list(N, D, "자격요건 (HR 전문 말)", k.hr_req, "%", co); }
+      if (KON.has("pref")) { list(N, D, "우대사항", k.pref, "%", co); list(N, D, "우대사항 (HR 전문 말)", k.hr_pref, "%", co); }
+      if (KON.has("emp")) list(N, D, "고용형태", k.emp, "개");
+      if (KON.has("ind")) list(N, D, "업종", k.ind, "곳");
+      if (KON.has("edu")) { list(N, D, "학력 · 전공 · 자격증", k.edu, "%"); list(N, D, "외국어", k.lang, "%"); }
+    }
+  }
+  if (cc.includes("US")) {
+    const u = c && c.us, N = "미국", D = J.us_day, n = c ? c.us_n : s.US.posts;
+    if (KON.has("sum")) {
+      add(N, D, "요약", "진행 중 공고", n, "개", u ? "" : "공고가 적어 자세히 세지 않음");
+      if (u) {
+        add(N, D, "요약", "회사", u.co, "곳");
+        if (u.years_med != null) add(N, D, "요약", "최소 경력 가운데값", u.years_med, "년", `년수를 적은 공고 ${u.years_n}개`);
+        if (u.pay) ["연봉 아래 25%", "연봉 가운데값", "연봉 위 25%"].forEach((nm, i) => add(N, D, "요약", nm, u.pay[i] * 1000, "USD", `연봉을 적은 공고 ${u.pay_n}개 · 1년 치로 맞춤`));
+      }
+    }
+    if (KON.has("names")) s.US.top.forEach(r => add(N, D, "공고명", r[0], r[1], "곳", (r[2] || []).join(" / ")));
+    if (u) {
+      if (KON.has("level")) list(N, D, "레벨", u.level, "개");
+      const co = r => `회사 ${r[2]}곳`;
+      if (KON.has("req")) list(N, D, "꼭 필요한 역량", u.req, "%", co);
+      if (KON.has("pref")) list(N, D, "있으면 좋은 역량", u.pref, "%", co);
+      if (KON.has("emp")) { list(N, D, "고용형태", u.emp, "개"); list(N, D, "근무 형태", u.workplace, "개"); }
+      if (KON.has("ind")) list(N, D, "업종", u.ind, "곳");
+      if (KON.has("edu")) list(N, D, "최소 학력", u.degree, "개");
+    }
+  }
+  return out;
+}
+const build = () => T.subs.filter(s => ON.has(s.sub)).flatMap(rowsFor);
+
+function draw() {
+  const q = $("#find").value.trim().toLowerCase(), fam = $("#fam").value;
+  let last = "";
+  $("#subs").innerHTML = T.subs.filter(s => (!fam || s.fam === fam) && (!q || (s.sub + " " + s.kw.join(" ")).toLowerCase().includes(q))).map(s => {
+    const c = CARD[s.sub], h = s.fam !== last ? `<h3>${esc(last = s.fam)}</h3>` : "";
+    return h + `<label class="ck"><input type="checkbox" value="${esc(s.sub)}"${ON.has(s.sub) ? " checked" : ""}>${esc(s.sub)} <small>(${f(c ? c.kr_n : s.KR.posts)} · ${f(c ? c.us_n : s.US.posts)})</small></label>`;
+  }).join("") || `<p class="empty">맞는 직무가 없어요.</p>`;
+  refresh();
+}
+function refresh() {
+  const rows = build();
+  $("#count").textContent = `직무 ${ON.size}개 고름 · 표 ${f(rows.length)}줄.`;
+  $("#go").disabled = !rows.length;
+  $("#info").textContent = rows.length ? "" : "나라 · 직무 · 내용을 하나 이상 골라 주세요.";
+  $("#prev").innerHTML = rows.length
+    ? `<thead><tr>${COLS.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>` + rows.slice(0, 20).map(r => `<tr>${r.map((v, i) => `<td${i === 5 ? ' class="n"' : ""}>${esc(i === 5 ? f(v) : v)}</td>`).join("")}</tr>`).join("") + "</tbody>"
+    : `<tbody><tr><td class="empty">고른 것이 없어요.</td></tr></tbody>`;
+}
+function download() {
+  const rows = build(), day = J.day.replace(/-/g, "");
+  if (!rows.length) return;
+  let text, type, ext;
+  if ($("#fmt").value === "json") {
+    text = JSON.stringify({source: "JD 도우미 (humgut1.github.io/jd-helper)", kr_day: J.day, us_day: J.us_day, columns: COLS, rows}, null, 1); type = "application/json"; ext = "json";
+  } else {
+    const cell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v;
+    text = "﻿" + [COLS, ...rows].map(r => r.map(cell).join(",")).join("\r\n"); type = "text/csv"; ext = "csv";   // 맨 앞 표시(BOM)가 있어야 엑셀에서 한글이 안 깨진다
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type: type + ";charset=utf-8"}));
+  a.download = `jd-helper-${day}.${ext}`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  $("#info").textContent = `${f(rows.length)}줄을 내려받았어요.`;
+}
+
+Promise.all([get("../helper/titles.json"), get("../helper/jobcard.json")]).then(([t, j]) => {
+  T = t; J = j;
+  const order = [...new Set(T.subs.map(s => s.fam))].sort((a, b) => (a === "Other") - (b === "Other") || a.localeCompare(b));   // 직군끼리 모아서 보여 준다
+  T.subs.sort((a, b) => order.indexOf(a.fam) - order.indexOf(b.fam) || a.sub.localeCompare(b.sub));
+  for (const c of J.cards) CARD[c.sub] = c;
+  $("#meta").textContent = `${J.day} 기준 · 진행 중 공고 한국 ${f(J.total)}개(${f(J.companies)}곳) · 미국 ${f(J.us_total)}개(${f(J.us_companies)}곳) · 직무 ${T.subs.length}개. 매일 새로 셉니다.`;
+  $("#fam").innerHTML = `<option value="">직군 전체</option>` + [...new Set(T.subs.map(s => s.fam))].map(g => `<option>${esc(g)}</option>`).join("");
+  $("#kinds").innerHTML = KINDS.map(([k, n, d]) => `<label class="ck"><input type="checkbox" value="${k}" checked><span><b>${n}</b><small>${d}</small></span></label>`).join("");
+  const first = T.subs.find(s => s.sub === "Recruiting / Talent Acquisition") || T.subs[0];
+  ON.add(first.sub);
+  document.querySelectorAll("[data-cc]").forEach(b => b.onclick = () => { b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); refresh(); });
+  $("#find").oninput = draw; $("#fam").onchange = draw;
+  $("#subs").onchange = e => { e.target.checked ? ON.add(e.target.value) : ON.delete(e.target.value); refresh(); };
+  $("#kinds").onchange = e => { e.target.checked ? KON.add(e.target.value) : KON.delete(e.target.value); refresh(); };
+  $("#allOn").onclick = () => { $("#subs").querySelectorAll("input").forEach(i => ON.add(i.value)); draw(); };
+  $("#allOff").onclick = () => { ON.clear(); draw(); };
+  $("#go").onclick = download;
+  draw();
+}).catch(e => { $("#meta").textContent = "자료를 못 읽었어요: " + e.message; });
+</script>
+</body>
+</html>
