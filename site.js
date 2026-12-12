@@ -36,7 +36,7 @@
   };
   const penguin = kind => `<svg viewBox="50 78 240 232" aria-hidden="true">${(KIND[kind] || KIND.plain).map(k => P[k]).join("")}</svg>`;
   // ai: AI 비교 중간 서버(workers/jd-compare) 주소. 비어 있으면 AI 비교 탭은 "준비 중"으로 보인다
-  window.JDSite = {penguin, ai: "https://jd-compare.jd-compare.workers.dev"};
+  window.JDSite = {penguin, ai: "https://jd-compare.jd-compare.workers.dev", ts: "0x4AAAAAAGsRMwXQZ1_pJaEv"};
 
   /* ── 메뉴 ── */
   const now = () => PAGE === "helper" ? (document.documentElement.dataset.tab || location.hash.slice(1).split("/")[0] || "titles") : PAGE;

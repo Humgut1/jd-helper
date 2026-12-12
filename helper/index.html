@@ -373,7 +373,7 @@ async function runRec(more, skip) {
   R_BUSY = true; $("#rGo").disabled = true; info.textContent = "공고를 읽고 이름을 고르는 중이에요…";
   let d = null, msg = "";
   try {
-    const r = await fetch(AI_URL + "/title", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({body, ...(more ? {more} : {}), ...(skip ? {skip: true} : {})})});
+    const r = await aiPost("/title", {body, ...(more ? {more} : {}), ...(skip ? {skip: true} : {})});
     d = await r.json().catch(() => null);
     if (!r.ok || !d || !d.ok) { msg = (d && d.message) || "지금은 추천하지 못했어요. 조금 뒤 다시 눌러 주세요."; d = null; }
   } catch (e) { msg = "서버에 닿지 못했어요. 조금 뒤 다시 눌러 주세요."; }
@@ -434,6 +434,48 @@ function askMore(d, more) {
 // 중간 서버 주소는 site.js 의 JDSite.ai. PC 에서 시험할 때만 ?ai=http://127.0.0.1:8787 로 바꿀 수 있다
 const LOCAL = ["127.0.0.1", "localhost"].includes(location.hostname);
 const AI_URL = ((LOCAL && new URLSearchParams(location.search).get("ai")) || (window.JDSite && JDSite.ai) || "").replace(/\/$/, "");
+/* 봇 확인: Cloudflare Turnstile 로 사람인지 한 번 확인하고 서버에서 1시간짜리 통행증을 받아 AI 요청마다 같이 보낸다 */
+const TS_KEY = (window.JDSite && JDSite.ts) || "";
+let PASS = null, PASS_P = null;
+try { const p = JSON.parse(sessionStorage.getItem("jdPass") || "null"); if (p && p.exp > Date.now()) PASS = p; } catch {}
+const tsLoad = () => window.turnstile ? Promise.resolve() : new Promise((ok, no) => {
+  const el = document.createElement("script");
+  el.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; el.onload = ok; el.onerror = () => no(new Error("load"));
+  document.head.appendChild(el);
+});
+async function getPass(force) {
+  if (!TS_KEY) return "";
+  if (!force && PASS && PASS.exp > Date.now()) return PASS.v;
+  if (!PASS_P) PASS_P = (async () => {
+    await tsLoad();
+    const box = document.createElement("div");
+    box.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:99";
+    document.body.appendChild(box);
+    try {
+      const token = await new Promise((ok, no) => {
+        turnstile.render(box, {sitekey: TS_KEY, appearance: "interaction-only", callback: ok, "error-callback": () => { no(new Error("ts")); return true; }});
+        setTimeout(() => no(new Error("slow")), 60000);
+      });
+      const r = await fetch(AI_URL + "/pass", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({token})});
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 404) PASS = {v: "", exp: Date.now() + 300000};
+      else if (r.ok && d.ok) PASS = {v: d.pass || "", exp: Date.now() + ((d.sec || 3600) - 120) * 1000};
+      else throw new Error("pass");
+      try { sessionStorage.setItem("jdPass", JSON.stringify(PASS)); } catch {}
+    } finally { box.remove(); }
+  })().finally(() => { PASS_P = null; });
+  await PASS_P;
+  return PASS.v;
+}
+async function aiPost(path, body) {
+  for (let i = 0; ; i++) {
+    let p;
+    try { p = await getPass(i > 0); }
+    catch { return new Response(JSON.stringify({error: "bot", message: "사람인지 확인하지 못했어요. 화면을 새로 고친 뒤 다시 해 주세요."}), {status: 403, headers: {"content-type": "application/json"}}); }
+    const r = await fetch(AI_URL + path, {method: "POST", headers: {"content-type": "application/json", ...(p ? {"x-pass": p} : {})}, body: JSON.stringify(body)});
+    if (r.status !== 401 || i) return r;
+  }
+}
 let AI_BUSY = false;
 /* 예시 공고: examples/<직무>.json (jd_examples.py 가 만든다. 회사 이름은 가려져 있음) */
 const EX = {};            // 직무 → 예시 목록 (없으면 [])
@@ -581,7 +623,7 @@ async function exTr(x, ai) {
   await Promise.all(src.map(async (t, i) => {
     for (let k = 0; k < 2 && !got[i]; k++) {
       try {
-        const r = await fetch(AI_URL + "/translate", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({title: x.title, body: t, part: 1})});
+        const r = await aiPost("/translate", {title: x.title, body: t, part: 1});
         const d = await r.json().catch(() => ({}));
         if (r.ok && d.ok && d.text) { got[i] = d.text; if (i === 0 && d.title) x.trTitle = d.title; }
         else { msg = d.message || msg; if (/^limit/.test(d.error || "")) break; }
@@ -695,7 +737,7 @@ async function runAI() {
 }
 let AI_RUN = 0, AI_Q = null, AI_TIPS = () => {};
 async function aiPost(q) {
-  const r = await fetch(AI_URL + "/advise", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(q)});
+  const r = await aiPost("/advise", q);
   const d = await r.json().catch(() => ({}));
   return r.ok && d.ok ? d : {ok: false, message: d.message};
 }
