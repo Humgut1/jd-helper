@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="쓴 공고를 넣으면 지원자의 눈으로 읽고 빠진 곳을 짚어 드립니다. 한국과 미국 채용 시장의 실제 공고와 견줘 봅니다.">
+<title>JD 도우미</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="site.css">
+<style>
+/* 첫 화면.  결과 보기는 "보기"라고 적는다 (실제 회사 공고 · 실제 AI 답이 아님) */
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+.beta { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+.beta b { font: 400 13px var(--round); letter-spacing: .08em; padding: 3px 10px; border-radius: 99px; background: var(--ink); color: var(--lemon); }
+/* 검색창처럼 생긴 JD 넣는 칸 */
+h1 mark { white-space: nowrap; }
+.jdbox { position: relative; text-align: left; background: var(--paper); border: 2.5px solid var(--ink); border-radius: 30px; padding: 10px 10px 10px 22px; }
+.jdbox:focus-within { border-color: var(--blue); outline: 4px solid #B9CDF0; }
+.jdbox textarea { display: block; width: 100%; min-height: 60px; max-height: 320px; resize: none; border: 0; outline: 0; background: transparent; padding: 16px 8px 8px 0; font: 18px/1.6 var(--sans); color: var(--ink); }
+.jdbox textarea::placeholder { color: var(--muted); }
+.jdbox .foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.jdbox .cnt { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.jdbox .msg { font-size: 14px; font-weight: 700; color: var(--burnt-d); }
+.jdbox .btn { margin-left: auto; font-size: 20px; padding: 12px 26px; border-radius: 20px; }
+.under { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.under button { font: 700 13.5px var(--sans); color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.eg { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
+.hero { padding: 46px 0 34px; }
+.hero h1 { font-size: clamp(32px, 5vw, 60px); line-height: 1.2; margin: 16px 0 26px; max-width: 15em; }
+.hero .jdbox { max-width: 980px; }
+h2.big { font: 400 clamp(26px, 3.4vw, 40px)/1.25 var(--round); margin: 0; }
+.lede { color: var(--ink2); font-size: 17px; max-width: 36em; margin: 8px 0 0; }
+section { padding: 44px 0; }
+/* 공고 한 장 + 양옆 주석. 줄마다 [왼쪽 주석 | 공고 줄 | 오른쪽 주석] */
+.sheet { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px) minmax(0, 1fr); column-gap: 30px; margin-top: 30px; }
+.srow { display: contents; }
+.ln { background: var(--paper); border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); padding: 5px 26px; font-size: 15.5px; }
+.srow:first-child .ln { border-top: 2px solid var(--ink); border-radius: 22px 22px 0 0; padding-top: 28px; }
+.srow:last-child .ln { border-bottom: 2px solid var(--ink); border-radius: 0 0 22px 22px; padding-bottom: 28px; }
+.ln.h { font-weight: 700; padding-top: 16px; } .ln.t { font: 400 21px var(--round); }
+.ln mark { color: inherit; padding: 1px 3px; border-radius: 5px; background: var(--mint); } .ln mark.no { background: var(--peach); }
+.ln .hole { display: block; border: 2px dashed var(--burnt); border-radius: 10px; padding: 7px 12px; color: var(--burnt-d); font-size: 13.5px; font-weight: 700; }
+.nt { position: relative; align-self: center; font-size: 14.5px; line-height: 1.5; color: var(--ink2); padding: 6px 0; }
+.nt b { display: block; font: 400 17px var(--round); color: var(--good); } .nt.no b { color: var(--burnt-d); }
+.nt::after { content: ""; position: absolute; top: 18px; width: 22px; border-top: 2px dotted var(--ink); }
+.nt.l { text-align: right; } .nt.l::after { right: -27px; } .nt.r::after { left: -27px; }
+.foot2 { margin-top: 18px; text-align: center; }
+/* 다른 점: 상자 없이 두 갈래 글 */
+.vs { margin-top: 26px; border-top: 2px solid var(--ink); }
+.vs > div { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 10px 40px; padding: 22px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+.vs .hd { padding: 12px 0; font-weight: 700; font-size: 13.5px; color: var(--muted); }
+.vs .hd span:last-child { color: var(--ink); }
+.vs p { margin: 0; } .vs p:first-child { color: var(--muted); font-size: 16px; text-decoration: line-through; text-decoration-color: #C9C4B8; }
+.vs p:last-child { font-size: clamp(18px, 2vw, 22px); line-height: 1.5; } .vs b { font-weight: 700; background: linear-gradient(transparent 62%, #FFC978 62%); }
+/* 베타 띠 */
+.strip { background: var(--ink); color: var(--cream); padding: 40px 0; }
+.strip .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px 40px; align-items: center; }
+.strip h2 { font: 400 clamp(24px, 3vw, 34px) var(--round); margin: 0 0 6px; color: #fff; } .strip p { margin: 0; color: #C9CCD4; max-width: 40em; }
+.strip .btn { background: var(--lemon); color: var(--ink); border-color: var(--lemon); }
+.more { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: baseline; padding: 30px 0 60px; font-size: 16px; } .more span { color: var(--muted); font-weight: 700; font-size: 14px; }
+@media (max-width: 780px) {
+  .sheet { display: block; border: 2px solid var(--ink); border-radius: 22px; background: var(--paper); padding: 18px 0; }
+  .srow { display: flex; flex-direction: column; } .ln, .srow:first-child .ln, .srow:last-child .ln { border: 0; border-radius: 0; padding: 4px 20px; }
+  .nt { order: 2; text-align: left !important; margin: 4px 20px 10px; padding: 8px 12px; border-left: 4px solid var(--teal); background: var(--cream); border-radius: 0 10px 10px 0; } .nt.no { border-left-color: var(--burnt); }
+  .nt::after, .srow > i { display: none; }
+}
+@media (max-width: 700px) { .vs > div, .strip .wrap { grid-template-columns: 1fr; } .vs .hd span:first-child { display: none; } .vs p:first-child::before { content: "AI 챗봇은 "; } }
+@media (max-width: 520px) { .jdbox .cnt { display: none; } .jdbox .btn { flex: 1; text-align: center; } .jdbox textarea { font-size: 16px; min-height: 84px; } }
+</style>
+</head>
+<body>
+<script src="site.js" data-page="start"></script>
+<div class="hero"><div class="wrap">
+    <span class="beta"><b>BETA</b>무료 · 가입 없이 · 하루 5번까지</span>
+    <h1>공고를 <mark>지원자의 눈</mark>으로 읽고, <mark class="b">빠진 곳</mark>을 짚어 드려요</h1>
+    <form class="jdbox" id="jdForm">
+      <textarea id="jd" rows="1" maxlength="20000" aria-label="내 공고 본문" placeholder="공고 본문을 여기에 붙여 넣으세요 (100자 이상)"></textarea>
+      <div class="foot"><span class="cnt" id="jdCnt">0 / 12,000자</span><span class="msg" id="jdMsg" role="status"></span><button class="btn">내 JD 진단하기 →</button></div>
+    </form>
+    <p class="under"><button type="button" id="jdEg">예시 공고로 먼저 해 보기</button><span>넣은 글은 분석을 위해 외부 AI 서비스로 전송되며, 저장하지 않습니다. <a href="about/#terms">이용 안내</a></span></p>
+</div></div>
+
+<section><div class="wrap">
+  <h2 class="big rv">넣으면 이렇게 읽어 드려요</h2>
+  <p class="lede rv">잘 적은 곳과 비어 있는 곳을 줄마다 짚고, 가장 달라질 3가지에는 넣을 글 초안까지 드립니다.</p>
+  <div class="sheet rv"><div class="srow"><i></i><div class="ln t">[○○] 백엔드 개발자 <mark>(3년 이상)</mark></div><div class="nt r"><b>잘 적었어요 · 맡는 범위</b>연차가 있어 누가 지원할 자리인지 바로 읽혀요.</div></div>
+<div class="srow"><div class="nt l no"><b>비어 있어요 · 지금 푸는 문제</b>이 팀이 왜 지금 이 자리를 뽑는지가 없어요.</div><div class="ln "><span class="hole">＋ 여기에 한두 줄이 있으면 좋아요</span></div><i></i></div>
+<div class="srow"><i></i><div class="ln h">하는 일</div><i></i></div>
+<div class="srow"><div class="nt l"><b>잘 적었어요 · 하는 일</b>무엇을 만드는지 서비스 이름으로 적었어요.</div><div class="ln ">- <mark>주문 · 결제 서비스의 API</mark> 를 설계하고 개발합니다.</div><i></i></div>
+<div class="srow"><i></i><div class="ln ">- 서비스 장애를 줄이기 위해 모니터링과 테스트를 챙깁니다.</div><div class="nt r no"><b>비어 있어요 · 기대 결과</b>입사 뒤 무엇을 해내면 되는지가 없어요. 넣을 글 초안도 드려요.</div></div>
+<div class="srow"><i></i><div class="ln h">자격요건</div><i></i></div>
+<div class="srow"><i></i><div class="ln ">- Java 또는 Kotlin 으로 서버 개발 경력 3년 이상</div><i></i></div>
+<div class="srow"><i></i><div class="ln ">- <mark class="no">동료와 글로 잘 소통하시는 분</mark></div><div class="nt r no"><b>조금 있어요 · 일하는 방식</b>회의 · 코드 리뷰를 어떻게 하는지 적으면 달라져요.</div></div>
+<div class="srow"><i></i><div class="ln h">근무 조건</div><i></i></div>
+<div class="srow"><i></i><div class="ln ">- 정규직 · 서울 강남구</div><i></i></div>
+<div class="srow"><i></i><div class="ln ">- 회사 내규에 따름</div><i></i></div></div>
+  <p class="foot2 eg">보기로 만든 화면이에요 · 실제 회사 공고가 아닙니다</p>
+</div></section>
+
+<section><div class="wrap">
+  <h2 class="big rv">AI 챗봇에 물어보는 것과 뭐가 다른가요?</h2>
+  <div class="vs rv"><div class="hd"><span>AI 챗봇에 "이 공고 고쳐줘"</span><span>JD 도우미</span></div>
+<div><p>문장을 매끄럽게 다듬어 줍니다.</p><p><b>빠진 내용</b>을 짚습니다. 글이 길다고 단계가 오르지 않아요. 그 자리에만 해당하는 사실이 적혀 있는지를 봅니다.</p></div>
+<div><p>기준을 따로 주지 않으면 물을 때마다 달라집니다.</p><p>한국 회사 공고 <b>9,305개</b>를 읽고 매긴 판정에 맞춘 <b>같은 기준 10가지</b>로 읽습니다.</p></div>
+<div><p>다른 회사가 어떻게 쓰는지는 모릅니다.</p><p><b>한국과 미국 채용 시장의 실제 공고</b>와 견줘서, 내 공고가 같은 직무 가운데 어디쯤인지 알려 드려요.</p></div>
+  </div>
+</div></section>
+
+<div class="strip"><div class="wrap">
+  <div><h2>지금은 베타예요</h2><p>무료이고 가입이 없습니다. AI 진단은 한 사람이 하루 5번까지 쓸 수 있어요. AI 가 읽은 결과라 틀릴 수 있으니 참고용으로 봐 주세요. 써 보고 이상한 점을 알려 주시면 고치겠습니다.</p></div>
+  <a class="btn" href="contact/">의견 보내기</a>
+</div></div>
+
+<div class="wrap more"><span>공고 쓰기 전에</span><a href="helper/#titles">공고명 알려줘! →</a><a href="helper/#kr">한국은 이렇게 뽑아요 →</a><a href="helper/#us">미국은 이렇게 뽑아요 →</a><a href="posts/kr-vs-us/">읽을거리: 한국과 미국 공고는 이렇게 다르다 →</a></div>
+<script>
+// JD 넣는 칸: 글에 맞춰 늘어나고, 누르면 "JD 고쳐줘!" 화면으로 글을 들고 가서 바로 진단한다 (글은 이 탭 안에만 잠깐 둔다)
+const jd = document.getElementById("jd"), jdMsg = document.getElementById("jdMsg"), jdMax = +jd.dataset.max || 320;
+const jdFit = () => { jd.style.height = "auto"; jd.style.height = Math.min(jdMax, jd.scrollHeight) + "px"; document.getElementById("jdCnt").textContent = `${Math.min(jd.value.length, 12000).toLocaleString()} / 12,000자`; jdMsg.textContent = ""; };
+jd.addEventListener("input", jdFit);
+document.getElementById("jdEg").onclick = () => { jd.value = JD_EG; jdFit(); jd.focus(); };
+document.getElementById("jdForm").onsubmit = e => {
+  e.preventDefault();
+  const v = jd.value.trim();
+  if (v.length < 100) { jdMsg.textContent = "100자 이상 넣어 주세요."; jd.focus(); return; }
+  try { sessionStorage.setItem("jdDraft", v); } catch {}
+  location.href = "helper/#ai";
+};
+// 보기용으로 지어낸 공고 (실제 회사 공고가 아님)
+const JD_EG = `[○○] 백엔드 개발자 (3년 이상)
+
+[하는 일]
+- 주문 · 결제 서비스의 API 를 설계하고 개발합니다.
+- 서비스 장애를 줄이기 위해 모니터링과 테스트를 챙깁니다.
+- 기획 · 프런트엔드 개발자와 함께 새 기능을 만듭니다.
+
+[자격요건]
+- Java 또는 Kotlin 으로 서버 개발 경력 3년 이상
+- 관계형 데이터베이스를 써 본 경험
+- 동료와 글로 잘 소통하시는 분
+
+[우대사항]
+- 대용량 트래픽 서비스 운영 경험
+- AWS 사용 경험
+
+[근무 조건]
+- 정규직 · 서울 강남구
+- 회사 내규에 따름`;
+</script>
+</body>
+</html>
